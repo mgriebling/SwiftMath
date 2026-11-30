@@ -250,6 +250,12 @@ class MTAtomTokenizer {
         case .enclose:
             return tokenizeEnclose(atom as! MTEnclose, prevAtom: prevAtom, atomIndex: atomIndex)
 
+        case .rule:
+            return tokenizeBox(MTTypesetter(withFont: font, style: style, cramped: cramped, spaced: false).makeRule(atom as! MTRule), atom: atom)
+
+        case .raiseBox:
+            return tokenizeBox(MTTypesetter(withFont: font, style: style, cramped: cramped, spaced: false).makeRaiseBox(atom as! MTRaiseBox), atom: atom)
+
         case .inner:
             return tokenizeInner(atom as! MTInner, prevAtom: prevAtom, atomIndex: atomIndex)
 
@@ -1308,6 +1314,30 @@ class MTAtomTokenizer {
             parentId: nil,
             originalAtom: enclose,
             indexRange: enclose.indexRange,
+            color: nil,
+            backgroundColor: nil,
+            indivisible: true
+        )
+    }
+
+    /// A \rule or a raised box: one piece of the line, which may break before and after it
+    private func tokenizeBox(_ display: MTDisplay?, atom: MTMathAtom) -> MTBreakableElement? {
+        guard let display else { return nil }
+
+        return MTBreakableElement(
+            content: .display(display),
+            width: display.width,
+            height: display.ascent + display.descent,
+            ascent: display.ascent,
+            descent: display.descent,
+            isBreakBefore: true,
+            isBreakAfter: true,
+            penaltyBefore: MTBreakPenalty.good,
+            penaltyAfter: MTBreakPenalty.good,
+            groupId: nil,
+            parentId: nil,
+            originalAtom: atom,
+            indexRange: atom.indexRange,
             color: nil,
             backgroundColor: nil,
             indivisible: true

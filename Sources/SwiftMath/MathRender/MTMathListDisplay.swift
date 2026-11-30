@@ -889,6 +889,15 @@ class MTBoxDisplay : MTDisplay {
     var fillColor: MTColor?
     /// Radius of the corners of a rounded box
     var cornerRadius: CGFloat = 0
+    /// How far the list and its box are moved up (`\raisebox`); negative for down. The box keeps no
+    /// negative height or depth, like a box TeX packs.
+    var shiftUp: CGFloat = 0 {
+        didSet {
+            ascent = max((inner?.ascent ?? 0) + verticalMargin + shiftUp, 0)
+            descent = max((inner?.descent ?? 0) + verticalMargin - shiftUp, 0)
+            position = super.position
+        }
+    }
     /// Distance from the list to the left and right edges of the display
     private(set) var horizontalMargin: CGFloat = 0
     /// Distance from the list to the top and bottom edges of the display
@@ -932,14 +941,15 @@ class MTBoxDisplay : MTDisplay {
     override var position: CGPoint {
         set {
             super.position = newValue
-            inner?.position = CGPointMake(newValue.x + horizontalMargin, newValue.y)
+            inner?.position = CGPointMake(newValue.x + horizontalMargin, newValue.y + shiftUp)
         }
         get { super.position }
     }
 
     override func draw(_ context: CGContext) {
         super.draw(context)
-        let bounds = CGRect(x: position.x, y: position.y - descent, width: width, height: ascent + descent)
+        let bounds = CGRect(x: position.x, y: position.y + shiftUp - (inner?.descent ?? 0) - verticalMargin, width: width,
+                            height: (inner?.ascent ?? 0) + (inner?.descent ?? 0) + 2 * verticalMargin)
         // The frame is drawn inside the box: its outer edge is the edge of the display.
         let frame = bounds.insetBy(dx: ruleThickness / 2, dy: ruleThickness / 2)
         let radius = min(cornerRadius, frame.width / 2, frame.height / 2)
@@ -982,7 +992,7 @@ class MTBoxDisplay : MTDisplay {
         }
 
         // Single sides and strikes. The strikes cross the list itself, corner to corner, as in MathLive.
-        let content = CGRect(x: position.x + horizontalMargin, y: position.y - (inner?.descent ?? 0),
+        let content = CGRect(x: position.x + horizontalMargin, y: position.y + shiftUp - (inner?.descent ?? 0),
                              width: inner?.width ?? 0, height: (inner?.ascent ?? 0) + (inner?.descent ?? 0))
         var lines = [(CGPoint, CGPoint)]()
         if notation.contains(.top) { lines.append((CGPoint(x: bounds.minX, y: frame.maxY), CGPoint(x: bounds.maxX, y: frame.maxY))) }
@@ -998,6 +1008,36 @@ class MTBoxDisplay : MTDisplay {
             context.addLine(to: end)
         }
         context.strokePath()
+        context.restoreGState()
+    }
+}
+
+// MARK: - MTRuleDisplay
+
+/// Rendering of a filled rectangle (`\rule`) in the text color
+class MTRuleDisplay : MTDisplay {
+
+    /// Height of the rectangle
+    var height: CGFloat = 0
+    /// Distance from the baseline to the bottom of the rectangle
+    var raise: CGFloat = 0
+
+    init(width: CGFloat, height: CGFloat, raise: CGFloat, range: NSRange) {
+        super.init()
+        self.width = max(width, 0)
+        self.height = max(height, 0)
+        self.raise = raise
+        self.range = range
+        // Like a box TeX packs, the rule has no negative height or depth
+        self.ascent = max(raise + self.height, 0)
+        self.descent = max(-raise, 0)
+    }
+
+    override func draw(_ context: CGContext) {
+        super.draw(context)
+        context.saveGState()
+        context.setFillColor((textColor ?? MTColor.black).cgColor)
+        context.fill(CGRect(x: position.x, y: position.y + raise, width: width, height: height))
         context.restoreGState()
     }
 }

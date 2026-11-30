@@ -888,6 +888,12 @@ public struct MTMathListBuilder {
                     if let enclose = atom as? MTEnclose {
                         str += enclose.latex(withBody: mathListToString(enclose.innerList ?? MTMathList()))
                     }
+                } else if atom.type == .rule {
+                    str += atom.string
+                } else if atom.type == .raiseBox {
+                    if let box = atom as? MTRaiseBox {
+                        str += box.latex(withBody: mathListToString(box.innerList ?? MTMathList()))
+                    }
                 } else if atom.type == .accent {
                     if let accent = atom as? MTAccent {
                         str += "\\\(MTMathAtomFactory.accentName(accent)!){\(mathListToString(accent.innerList!))}"
@@ -1338,6 +1344,45 @@ public struct MTMathListBuilder {
             guard let innerList = self.buildRequiredArgument(of: command) else { return nil }
             enclose.innerList = innerList
             return enclose
+        } else if command == "rule" {
+            // \rule[raise]{width}{height}
+            let rule = MTRule()
+            if let raise = self.readOptionalArgumentString() {
+                guard let dimension = self.dimension(fromString: raise) else { return nil }
+                rule.raise = dimension
+            }
+            guard let width = self.readDimensionArgument(bracesRequired: true),
+                  let height = self.readDimensionArgument(bracesRequired: true) else { return nil }
+            rule.width = width
+            rule.height = height
+            return rule
+        } else if let raiseCommand = MTRaiseBoxCommand(rawValue: command) {
+            // \raisebox{distance}{text}, \raise{distance}{body} and \lower{distance}{body}, and TeX's
+            // \raise<distance>\hbox{text}
+            let box = MTRaiseBox()
+            box.command = raiseCommand
+            guard let distance = self.readDimensionArgument(bracesRequired: raiseCommand == .raisebox) else { return nil }
+            box.distance = distance
+            if raiseCommand == .raisebox {
+                // LaTeX's \raisebox{distance}[height][depth]{text}
+                if let height = self.readOptionalArgumentString() {
+                    guard let dimension = self.dimension(fromString: height) else { return nil }
+                    box.height = dimension
+                    if let depth = self.readOptionalArgumentString() {
+                        guard let dimension = self.dimension(fromString: depth) else { return nil }
+                        box.depth = dimension
+                    }
+                }
+                if self.error != nil { return nil }
+                box.innerList = self.buildTextArgument(of: command)
+            } else if ["hbox", "mbox"].contains(self.peekNextCommand()) {
+                self.consumeNextCommand()
+                box.innerList = self.buildTextArgument(of: "hbox")
+            } else {
+                box.innerList = self.buildRequiredArgument(of: command)
+            }
+            if box.innerList == nil { return nil }
+            return box
         } else if command == "substack" {
             // \substack reads ONE braced argument containing rows separated by \\
             // Similar to how \frac reads {numerator}{denominator}
@@ -1545,6 +1590,49 @@ public struct MTMathListBuilder {
         }
         self.setError(.characterNotFound, message:"Missing }")
         return nil
+    }
+
+    /// Reads a dimension in braces, or, unless `bracesRequired`, one written without them as TeX
+    /// allows (`\raise.5ex`)
+    mutating func readDimensionArgument(bracesRequired: Bool) -> MTDimension? {
+        skipSpaces()
+        if bracesRequired || (hasCharacters && string[currentCharIndex] == "{") {
+            guard let argument = self.readArgumentString() else { return nil }
+            return self.dimension(fromString: argument)
+        }
+        var text = ""
+        while self.hasCharacters {
+            let ch = self.getNextCharacter()
+            if ch.isASCII && (ch.isNumber || ch == "." || ch == "-" || ch == "+" || ch == " ") {
+                text.append(ch)
+            } else {
+                self.unlookCharacter()
+                break
+            }
+        }
+        // The unit is two letters
+        while self.hasCharacters && text.filter({ $0.isLetter }).count < 2 {
+            let ch = self.getNextCharacter()
+            if ch.isASCII && ch.isLetter {
+                text.append(ch)
+            } else {
+                self.unlookCharacter()
+                break
+            }
+        }
+        return self.dimension(fromString: text)
+    }
+
+    /// Reads the argument of `command`, typeset as text as the argument of `\text` is
+    mutating func buildTextArgument(of command: String) -> MTMathList? {
+        let oldSpacesAllowed = spacesAllowed
+        let oldFontStyle = currentFontStyle
+        spacesAllowed = true
+        currentFontStyle = .roman
+        let list = self.buildRequiredArgument(of: command)
+        spacesAllowed = oldSpacesAllowed
+        currentFontStyle = oldFontStyle
+        return list
     }
 
     /// Reads an optional argument in square brackets as it is written, or returns nil if there is none
