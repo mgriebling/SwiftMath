@@ -192,6 +192,13 @@ public struct MTMathListBuilder {
         36 : "qquad",
     ]
     
+    /// The arrows stretched under their argument, by command; the arrow over it is an accent (`\overrightarrow`)
+    static let underArrowCommands: [String: MTExtensibleArrow] = [
+        "underrightarrow": .right,
+        "underleftarrow": .left,
+        "underleftrightarrow": .leftRight,
+    ]
+
     public static let styleToCommands: [MTLineStyle: String] = [
         .display: "displaystyle",
         .text: "textstyle",
@@ -702,6 +709,11 @@ public struct MTMathListBuilder {
                         switch overline.decoration {
                         case .line: str += "\\overline{\(inner)}"
                         case .brace: str += "\\overbrace{\(inner)}"
+                        case .stretchedArrow(let arrow):
+                            let command = Self.underArrowCommands.first { $0.value == arrow }?.key ?? "underrightarrow"
+                            str += "\\over\(command.dropFirst("under".count)){\(inner)}"
+                        case .segment: str += "\\overlinesegment{\(inner)}"
+                        case .group: str += "\\overgroup{\(inner)}"
                         case .nothing: str += "\\overset{\(mathListToString(overline.superScript ?? MTMathList()))}{\(inner)}"
                         case .arrow(let arrow):
                             str += "\\\(arrow.rawValue)"
@@ -715,6 +727,11 @@ public struct MTMathListBuilder {
                         switch underline.decoration {
                         case .line, .arrow: str += "\\underline{\(inner)}"
                         case .brace: str += "\\underbrace{\(inner)}"
+                        case .stretchedArrow(let arrow):
+                            let command = Self.underArrowCommands.first { $0.value == arrow }?.key ?? "underrightarrow"
+                            str += "\\\(command){\(inner)}"
+                        case .segment: str += "\\underlinesegment{\(inner)}"
+                        case .group: str += "\\undergroup{\(inner)}"
                         case .nothing: str += "\\underset{\(mathListToString(underline.subScript ?? MTMathList()))}{\(inner)}"
                         }
                     }
@@ -997,6 +1014,26 @@ public struct MTMathListBuilder {
             }
             let over = MTOverLine()
             over.isBrace = true
+            over.innerList = self.buildInternal(true)
+            return over
+        } else if let arrow = Self.underArrowCommands[command] {
+            // An arrow as wide as its argument under it; a following subscript is set below the arrow
+            let under = MTUnderLine()
+            under.decoration = .stretchedArrow(arrow)
+            under.innerList = self.buildInternal(true)
+            return under
+        } else if command == "overlinesegment" || command == "underlinesegment" || command == "overgroup" || command == "undergroup" {
+            // A line segment or an arc as wide as its argument over or under it; a following superscript
+            // or subscript is set above or below it
+            let decoration: MTOverUnderDecoration = command.hasSuffix("group") ? .group : .segment
+            if command.hasPrefix("under") {
+                let under = MTUnderLine()
+                under.decoration = decoration
+                under.innerList = self.buildInternal(true)
+                return under
+            }
+            let over = MTOverLine()
+            over.decoration = decoration
             over.innerList = self.buildInternal(true)
             return over
         } else if command == "overset" || command == "underset" || command == "stackrel" {

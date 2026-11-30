@@ -838,6 +838,35 @@ class MTLineDisplay : MTDisplay {
     
 }
 
+// MARK: - MTLineSegmentDisplay
+
+/// A line with a tick across each end, over or under a list (`\overlinesegment`, `\underlinesegment`).
+class MTLineSegmentDisplay : MTLineDisplay {
+
+    /// The height of the ticks, centered on the line
+    var tickHeight:CGFloat=0
+
+    override func draw(_ context:CGContext) {
+        super.draw(context)
+
+        context.saveGState();
+
+        self.textColor?.setStroke()
+
+        // draw a vertical tick inside each end of the line
+        let path = MTBezierPath()
+        let lineY = self.position.y + self.lineShiftUp
+        for x in [self.position.x + self.lineThickness / 2, self.position.x + self.width - self.lineThickness / 2] {
+            path.move(to: CGPointMake(x, lineY - self.tickHeight / 2))
+            path.addLine(to: CGPointMake(x, lineY + self.tickHeight / 2))
+        }
+        path.lineWidth = self.lineThickness;
+        path.stroke()
+
+        context.restoreGState();
+    }
+}
+
 // MARK: - MTBoxDisplay
 
 /// Rendering of a list with a frame around it (`\boxed`)

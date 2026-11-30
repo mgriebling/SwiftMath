@@ -537,6 +537,12 @@ public enum MTOverUnderDecoration: Equatable {
     case nothing
     /// An extensible arrow as wide as its labels, over an empty list (`\xrightarrow[below]{above}` and the like)
     case arrow(MTExtensibleArrow)
+    /// An extensible arrow as wide as the list (`\underrightarrow`, `\underleftarrow`, `\underleftrightarrow`)
+    case stretchedArrow(MTExtensibleArrow)
+    /// A horizontal line with a tick at each end, as wide as the list (`\overlinesegment`, `\underlinesegment`)
+    case segment
+    /// A horizontal arc, a curly brace without the point, as wide as the list (`\overgroup`, `\undergroup`)
+    case group
 
     /// The scripts are part of the construct (labels, set above and below) rather than scripts beside it
     public var setsOwnScripts: Bool { self != .line }
@@ -612,7 +618,7 @@ public class MTOverLine: MTMathAtom {
 /** An atom with a line under the contained math list. */
 public class MTUnderLine: MTMathAtom {
     public var innerList:  MTMathList?
-    /// What is drawn under the list (a line by default; never an arrow)
+    /// What is drawn under the list (a line by default; never an arrow as wide as its labels)
     public var decoration = MTOverUnderDecoration.line
     /// The TeX class of the whole construct for spacing, if not ordinary (`\underset` takes the
     /// class of a one-atom base)
