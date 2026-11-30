@@ -467,6 +467,7 @@ This is a list of formula types that the library currently supports:
 * Boxed formulas (`\boxed`)
 * Math accents (including `\hat`, `\tilde`, `\bar`, `\vec`, `\dot`, `\ddot`, etc.)
 * Vector arrows (`\vec`, `\overrightarrow`, `\overleftarrow`, `\overleftrightarrow` with automatic stretching)
+* Stretched arrows, line segments and arcs over or under an expression (`\underrightarrow`, `\underleftarrow`, `\underleftrightarrow`, `\overlinesegment`, `\underlinesegment`, `\overgroup`, `\undergroup`)
 * Wide accents (`\widehat`, `\widetilde`)
 * Operator names (`\operatorname{name}`)
 * Matrices (including `\smallmatrix` and starred variants like `pmatrix*` with alignment)

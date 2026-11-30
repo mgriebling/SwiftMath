@@ -1398,9 +1398,10 @@ class MTTypesetter {
 
     // MARK: - Braces, stacks and extensible arrows
 
-    /// `\underbrace{...}_{label}`, `\overbrace{...}^{label}`, `\overset`, `\underset`, `\stackrel` and
-    /// `\xrightarrow[below]{above}`: the list with a brace as wide as itself, nothing, or an arrow as wide
-    /// as its labels; the scripts are set above and below it like limits, centered.
+    /// `\underbrace{...}_{label}`, `\overbrace{...}^{label}`, `\overset`, `\underset`, `\stackrel`,
+    /// `\xrightarrow[below]{above}`, `\underrightarrow`, `\overlinesegment` and `\overgroup`: the list with
+    /// a brace, an arrow, a line segment or an arc as wide as itself, nothing, or an arrow as wide as its
+    /// labels; the scripts are set above and below it like limits, centered.
     func makeStack(_ innerList: MTMathList?, over: Bool, decoration: MTOverUnderDecoration, atom: MTMathAtom) -> MTDisplay? {
         guard let mathTable = styleFont.mathTable,
               let inner = MTTypesetter.createLineForMathList(innerList ?? MTMathList(), font: font, style: style, cramped: over || cramped) else { return nil }
@@ -1412,7 +1413,17 @@ class MTTypesetter {
         let nucleus: MTDisplay
         switch decoration {
         case .brace:
-            nucleus = makeBraceNucleus(inner, over: over, atom: atom)
+            // U+23DE TOP CURLY BRACKET, U+23DF BOTTOM CURLY BRACKET; straight at a quarter and three quarters
+            nucleus = makeStretchedNucleus(over ? 0x23DE : 0x23DF, bars: [0.25, 0.75], width: inner.width, inner: inner, over: over, atom: atom)
+        case .stretchedArrow(let arrow):
+            // At least 0.888em wide, as in KaTeX, so that the arrowhead of a short list keeps its shape
+            let width = max(inner.width, styleFont.fontSize * 0.888)
+            nucleus = makeStretchedNucleus(arrow.character, bars: arrow.shafts, width: width, inner: inner, over: over, atom: atom)
+        case .group:
+            // U+23E0 TOP TORTOISE SHELL BRACKET, U+23E1 BOTTOM TORTOISE SHELL BRACKET; straight in the middle
+            nucleus = makeStretchedNucleus(over ? 0x23E0 : 0x23E1, bars: [0.5], width: inner.width, inner: inner, over: over, atom: atom)
+        case .segment:
+            nucleus = makeSegmentNucleus(inner, over: over, atom: atom)
         case .arrow(let arrow):
             // As wide as the wider label with 0.5em on each side, at least 1.75em; on the baseline like a relation
             let labels = max(upper?.width ?? 0, lower?.width ?? 0)
@@ -1467,25 +1478,25 @@ class MTTypesetter {
         return display
     }
 
-    /// The list with a curly brace as wide as itself under or over it (or a rule, for a font without the brace)
-    private func makeBraceNucleus(_ inner: MTMathListDisplay, over: Bool, atom: MTMathAtom) -> MTDisplay {
+    /// The list with a glyph stretched to `width` under or over it: a curly brace, an arrow or an arc
+    /// (or a rule, for a font without the glyph)
+    private func makeStretchedNucleus(_ character: UniChar, bars: [CGFloat], width: CGFloat, inner: MTMathListDisplay, over: Bool, atom: MTMathAtom) -> MTDisplay {
         let mathTable = styleFont.mathTable!
-        // U+23DE TOP CURLY BRACKET, U+23DF BOTTOM CURLY BRACKET; straight at a quarter and three quarters
-        if let brace = makeStretchedGlyph(over ? 0x23DE : 0x23DF, bars: [0.25, 0.75], width: inner.width, inner: inner, atom: atom) {
-            let inkTop = brace.ascent, inkBottom = -brace.descent   // the ink of the glyph around its origin
+        if let glyph = makeStretchedGlyph(character, bars: bars, width: width, inner: inner, atom: atom) {
+            let inkTop = glyph.ascent, inkBottom = -glyph.descent   // the ink of the glyph around its origin
             if over {
-                // Gap between the list and the ink of the brace above it
-                brace.glyphShiftUp = inner.ascent + mathTable.stretchStackGapBelowMin - inkBottom
-                brace.ascent = inner.ascent + mathTable.stretchStackGapBelowMin + (inkTop - inkBottom)
-                brace.descent = inner.descent
+                // Gap between the list and the ink of the glyph above it
+                glyph.glyphShiftUp = inner.ascent + mathTable.stretchStackGapBelowMin - inkBottom
+                glyph.ascent = inner.ascent + mathTable.stretchStackGapBelowMin + (inkTop - inkBottom)
+                glyph.descent = inner.descent
             } else {
-                brace.glyphShiftUp = -(inner.descent + mathTable.stretchStackGapAboveMin + inkTop)
-                brace.ascent = inner.ascent
-                brace.descent = inner.descent + mathTable.stretchStackGapAboveMin + (inkTop - inkBottom)
+                glyph.glyphShiftUp = -(inner.descent + mathTable.stretchStackGapAboveMin + inkTop)
+                glyph.ascent = inner.ascent
+                glyph.descent = inner.descent + mathTable.stretchStackGapAboveMin + (inkTop - inkBottom)
             }
-            return brace
+            return glyph
         }
-        // A font without the brace: a line instead, the label is still set
+        // A font without the glyph: a line instead, the label is still set
         let line = MTLineDisplay(withInner: inner, position: CGPoint.zero, range: atom.indexRange)
         line.lineThickness = mathTable.underbarRuleThickness
         line.width = inner.width
@@ -1499,6 +1510,28 @@ class MTTypesetter {
             line.descent = inner.descent + mathTable.underbarVerticalGap + mathTable.underbarRuleThickness + mathTable.underbarExtraDescender
         }
         return line
+    }
+
+    /// The list with a line segment as wide as itself under or over it, spaced like `\overline` and
+    /// `\underline`; math fonts have no glyph for it, so it is drawn.
+    private func makeSegmentNucleus(_ inner: MTMathListDisplay, over: Bool, atom: MTMathAtom) -> MTDisplay {
+        let mathTable = styleFont.mathTable!
+        let segment = MTLineSegmentDisplay(withInner: inner, position: CGPoint.zero, range: atom.indexRange)
+        // The ticks are a third of an em high, as in KaTeX, centered on the line
+        segment.tickHeight = styleFont.fontSize / 3
+        segment.width = inner.width
+        if over {
+            segment.lineThickness = mathTable.overbarRuleThickness
+            segment.lineShiftUp = inner.ascent + mathTable.overbarVerticalGap + segment.tickHeight / 2
+            segment.ascent = inner.ascent + mathTable.overbarVerticalGap + segment.tickHeight + mathTable.overbarExtraAscender
+            segment.descent = inner.descent
+        } else {
+            segment.lineThickness = mathTable.underbarRuleThickness
+            segment.lineShiftUp = -(inner.descent + mathTable.underbarVerticalGap + segment.tickHeight / 2)
+            segment.ascent = inner.ascent
+            segment.descent = inner.descent + mathTable.underbarVerticalGap + segment.tickHeight + mathTable.underbarExtraDescender
+        }
+        return segment
     }
 
     // MARK: - Accents
