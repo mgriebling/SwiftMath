@@ -100,9 +100,91 @@ final class MathLiveCommandsTests: XCTestCase {
         XCTAssertEqual(MTMathListBuilder.mathListToString(MTMathList(atom: atoms[1])), "\\rightleftharpoons ")
     }
 
+    func testSymbols() throws {
+        let cases: [(String, MTMathAtomType, String)] = [
+            ("\\leftrightarrows", .relation, "\u{21C6}"),
+            ("\\rightarrowtail", .relation, "\u{21A3}"),
+            ("\\twoheadrightarrow", .relation, "\u{21A0}"),
+            ("\\twoheadrightarrowtail", .relation, "\u{2916}"),
+            ("\\roundimplies", .relation, "\u{2970}"),
+            ("\\Colon", .relation, "\u{2237}"),
+            ("\\coloneq", .relation, "\u{2254}"),
+            ("\\doteqdot", .relation, "\u{2251}"),
+            ("\\questeq", .relation, "\u{225F}"),
+            ("\\nsubset", .relation, "\u{2284}"),
+            ("\\nsupset", .relation, "\u{2285}"),
+            ("\\bigcirc", .binaryOperator, "\u{25EF}"),
+            ("\\doubleprime", .ordinary, "\u{2033}"),
+            ("\\complement", .ordinary, "\u{2201}"),
+            ("\\surd", .ordinary, "\u{221A}"),
+            ("\\slash", .ordinary, "/"),
+        ]
+        for (latex, type, nucleus) in cases {
+            let atom = try XCTUnwrap(try build(latex).atoms.first, latex)
+            XCTAssertEqual(atom.type, type, latex)
+            XCTAssertEqual(atom.nucleus, nucleus, latex)
+        }
+    }
+
+    func testAliasesOfExistingSymbols() throws {
+        let cases = [
+            ("\\owns", "\\ni"),
+            ("\\thickapprox", "\\approx"),
+            ("\\varpropto", "\\propto"),
+            ("\\smallsetminus", "\\setminus"),
+            ("\\hslash", "\\hbar"),
+            ("\\biconditional", "\\longleftrightarrow"),
+            ("\\intop", "\\int"),
+            ("\\smallint", "\\int"),
+        ]
+        for (alias, original) in cases {
+            let atom = try XCTUnwrap(try build(alias).atoms.first, alias)
+            let expected = try XCTUnwrap(try build(original).atoms.first, original)
+            XCTAssertEqual(atom.type, expected.type, alias)
+            XCTAssertEqual(atom.nucleus, expected.nucleus, alias)
+        }
+    }
+
+    func testContourIntegrals() throws {
+        let cases = [
+            ("\\oiint", "\u{222F}"),
+            ("\\oiiint", "\u{2230}"),
+            ("\\intclockwise", "\u{2231}"),
+            ("\\intctrclockwise", "\u{2A11}"),
+            ("\\varointclockwise", "\u{2232}"),
+            ("\\ointctrclockwise", "\u{2233}"),
+        ]
+        for (latex, nucleus) in cases {
+            let op = try XCTUnwrap(try build(latex + "_S f").atoms.first as? MTLargeOperator, latex)
+            XCTAssertEqual(op.nucleus, nucleus, latex)
+            XCTAssertFalse(op.limits, latex)
+            XCTAssertNotNil(op.subScript, latex)
+        }
+    }
+
+    func testEnspace() throws {
+        let atoms = try build("a\\enspace b").atoms
+        XCTAssertEqual(atoms.count, 3)
+        XCTAssertEqual((atoms[1] as? MTMathSpace)?.space, 9)
+        XCTAssertEqual(MTMathListBuilder.mathListToString(MTMathList(atom: atoms[1])), "\\enspace ")
+    }
+
+    func testCapitalGreekLettersThatLookLatin() throws {
+        let cases = [
+            ("\\Alpha", "A"), ("\\Beta", "B"), ("\\Epsilon", "E"), ("\\Zeta", "Z"), ("\\Eta", "H"),
+            ("\\Iota", "I"), ("\\Kappa", "K"), ("\\Mu", "M"), ("\\Nu", "N"), ("\\Omicron", "O"),
+            ("\\Rho", "P"), ("\\Tau", "T"), ("\\Chi", "X"),
+        ]
+        for (latex, letter) in cases {
+            let atom = try XCTUnwrap(try build(latex).atoms.first, latex)
+            XCTAssertEqual(atom.nucleus, letter, latex)
+            XCTAssertEqual(atom.fontStyle, .roman, latex)
+        }
+    }
+
     func testCommandsTypeset() throws {
         let font = try XCTUnwrap(MTFontManager.fontManager.defaultFont)
-        for latex in ["\\left\\lbrack \\frac{a}{b} \\right\\rbrack", "\\int \\exponentialE^{\\imaginaryI x}\\differentialD x", "a\\lt b\\lrArr b\\gt a", "\\mathrm{H_2O}\\rightleftharpoons x"] {
+        for latex in ["\\left\\lbrack \\frac{a}{b} \\right\\rbrack", "\\int \\exponentialE^{\\imaginaryI x}\\differentialD x", "a\\lt b\\lrArr b\\gt a", "\\mathrm{H_2O}\\rightleftharpoons x", "\\oiint_S \\vec{F}\\cdot \\differentialD A", "A\\twoheadrightarrow B\\enspace \\Kappa"] {
             let list = try build(latex)
             let display = try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), latex)
             XCTAssertGreaterThan(display.width, 0, latex)

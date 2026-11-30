@@ -187,6 +187,7 @@ public struct MTMathListBuilder {
         3 : ",",
         4 : ">",
         5 : ";",
+        9 : "enspace",
         (-3) : "!",
         18 : "quad",
         36 : "qquad",
@@ -233,16 +234,31 @@ public struct MTMathListBuilder {
         "gt": ">",
         "lbrack": "[",
         "rbrack": "]",
+        "slash": "/",
     ]
 
-    /// Constants and differentials that MathLive writes as commands. Each is the letter set upright,
-    /// like `\mathrm{d}` (ISO 80000-2).
+    /// Constants, differentials and capital Greek letters that MathLive writes as commands. Each is
+    /// the letter set upright, like `\mathrm{d}` (ISO 80000-2).
     public static let uprightLetterCommands: [String: Character] = [
         "differentialD": "d",
         "capitalDifferentialD": "D",
         "exponentialE": "e",
         "imaginaryI": "i",
         "imaginaryJ": "j",
+        // Capital Greek letters that look like Latin ones
+        "Alpha": "A",
+        "Beta": "B",
+        "Epsilon": "E",
+        "Zeta": "Z",
+        "Eta": "H",
+        "Iota": "I",
+        "Kappa": "K",
+        "Mu": "M",
+        "Nu": "N",
+        "Omicron": "O",
+        "Rho": "P",
+        "Tau": "T",
+        "Chi": "X",
     ]
 
     /// Delimiter sizing commands with their size multipliers (relative to font size).
