@@ -346,6 +346,9 @@ public struct MTMathListBuilder {
         return "\\\(command){\(symbol.trimmingCharacters(in: .whitespaces))}"
     }
 
+    /// Commands that are a blackboard bold letter: \R is \mathbb{R}
+    static let blackboardLetterCommands: Set<String> = ["C", "N", "Q", "R", "Z"]
+
     init(string: String) {
         self.error = nil
         self.string = string
@@ -633,6 +636,17 @@ public struct MTMathListBuilder {
                     upright.fontStyle = currentFontStyle == .defaultStyle ? .roman : currentFontStyle
                     list.add(upright)
                     prevAtom = upright
+                    if oneCharOnly {
+                        return list
+                    }
+                    continue
+                }
+                if Self.blackboardLetterCommands.contains(command) && MTMathAtomFactory.atom(forLatexSymbol: command) == nil {
+                    // \C, \N, \Q, \R and \Z (texvc, as in MathLive and MediaWiki) are \mathbb{C}, \mathbb{N}, ...
+                    let letter = MTMathAtomFactory.atom(forCharacter: Character(command))!
+                    letter.fontStyle = .blackboard
+                    list.add(letter)
+                    prevAtom = letter
                     if oneCharOnly {
                         return list
                     }
@@ -940,10 +954,20 @@ public struct MTMathListBuilder {
                 } else if atom.nucleus == "\u{2212}" {
                     // math minus
                     str += Self.classed("-", symbolType: .binaryOperator, for: atom)
+                } else if atom.type == .punctuation && atom.nucleus == "." {
+                    // \ldotp (a typed "." is a number)
+                    str += "\\ldotp "
                 } else {
                     let symbol: String
                     let symbolType: MTMathAtomType?
-                    if let command = MTMathAtomFactory.latexSymbolName(for: atom) {
+                    let command = MTMathAtomFactory.latexSymbolName(for: atom)
+                    if atom.nucleus.count == 1, let ch = atom.nucleus.first, ch.isASCII,
+                       MTMathAtomFactory.atom(forCharacter: ch) == nil,
+                       command.flatMap({ MTMathAtomFactory.atom(forLatexSymbol: $0)?.type }) != atom.type {
+                        // A TeX special character from \char ($, ^, ~, ...) with no command for it
+                        symbol = "\\char\(ch.utf32Char) "
+                        symbolType = nil
+                    } else if let command {
                         symbol = "\\\(command) "
                         symbolType = MTMathAtomFactory.atom(forLatexSymbol: command)?.type
                     } else {
@@ -1183,7 +1207,8 @@ public struct MTMathListBuilder {
                 rad.radicand = self.buildInternal(true)
             }
             return rad;
-        } else if command == "left" {
+        } else if command == "left" || command == "mleft" {
+            // \mleft and \mright (mleftright package) are \left and \right
             // Save the current inner while a new one gets built.
             let oldInner = currentInnerAtom
             currentInnerAtom = MTInner()
@@ -1405,6 +1430,48 @@ public struct MTMathListBuilder {
 
             inner.innerList = innerList
             return inner
+        } else if command == "ldotp" {
+            // TeX's \ldotp is \mathpunct{.}, a full stop spaced as punctuation
+            return MTMathAtom(type: .punctuation, value: ".")
+        } else if command == "char" {
+            // \char"2254, \char'42 or \char65: the character with that code, as if it was typed
+            guard let ch = self.readCharacterCode() else {
+                self.setError(.invalidCommand, message: "Invalid character code for \\char")
+                return nil
+            }
+            if spacesAllowed && ch == " " {
+                return MTMathAtomFactory.atom(forLatexSymbol: " ")
+            }
+            if let atom = MTMathAtomFactory.atom(forCharacter: ch) ?? MTMathAtomFactory.atom(forUnicodeCharacter: ch, inTextMode: spacesAllowed) {
+                return atom
+            }
+            if ch.utf32Char >= 0x21 && ch.utf32Char <= 0x7E {
+                // LaTeX control characters ($, %, #, ...) are drawn as they are
+                return MTMathAtom(type: .ordinary, value: String(ch))
+            }
+            // A space or an invisible character draws nothing
+            return MTMathAtom(type: .ordinary, value: "")
+        } else if command == "displaylines" {
+            // \displaylines{a \\ b}: centered lines, laid out like gather
+            if !self.expectCharacter("{") {
+                self.setError(.characterNotFound, message: "Missing {")
+                return nil
+            }
+            if !self.hasClosingBrace() {
+                self.setError(.mismatchBraces, message: "Missing closing brace")
+                return nil
+            }
+            // A table with no environment ends at (and reads) the closing brace, as in \substack
+            guard let lines = self.buildTable(env: nil, firstList: nil, isRow: false) as? MTMathTable else {
+                return nil
+            }
+            var error: NSError? = self.error
+            let table = MTMathAtomFactory.table(withEnvironment: "displaylines", rows: lines.cells, error: &error)
+            if table == nil && self.error == nil {
+                self.error = error
+                return nil
+            }
+            return table
         } else if command == "not" {
             // Handle \not command with lookahead for comprehensive negation support
             let nextCommand = self.peekNextCommand()
@@ -1467,6 +1534,58 @@ public struct MTMathListBuilder {
         }
     }
 
+    /// Whether the input from here has the closing brace of a group that is already open
+    func hasClosingBrace() -> Bool {
+        var depth = 0
+        var index = currentCharIndex
+        while index < string.endIndex {
+            let ch = string[index]
+            if ch == "\\" {
+                // An escaped character (\{, \}, \\) is not a brace
+                index = string.index(after: index)
+                if index == string.endIndex { break }
+            } else if ch == "{" {
+                depth += 1
+            } else if ch == "}" {
+                if depth == 0 { return true }
+                depth -= 1
+            }
+            index = string.index(after: index)
+        }
+        return false
+    }
+
+    /// Reads the number after \char: decimal, "hexadecimal or 'octal. Returns nil if it is not a character code.
+    mutating func readCharacterCode() -> Character? {
+        self.skipSpaces()
+        guard self.hasCharacters else { return nil }
+        var radix = 10
+        let prefix = self.getNextCharacter()
+        if prefix == "\"" {
+            radix = 16
+        } else if prefix == "'" {
+            radix = 8
+        } else {
+            self.unlookCharacter()
+        }
+        var digits = ""
+        while self.hasCharacters {
+            let ch = self.getNextCharacter()
+            if ch.isASCII && ch.isHexDigit && Int(String(ch), radix: radix) != nil {
+                digits.append(ch)
+            } else {
+                self.unlookCharacter()
+                break
+            }
+        }
+        // As in TeX, one space after the number ends it
+        if self.hasCharacters && self.string[self.currentCharIndex] == " " {
+            _ = self.getNextCharacter()
+        }
+        guard let code = UInt32(digits, radix: radix), let scalar = Unicode.Scalar(code) else { return nil }
+        return Character(scalar)
+    }
+
     mutating func readColor() -> String? {
         if !self.expectCharacter("{") {
             // We didn't find an opening brace, so no env found.
@@ -1522,7 +1641,7 @@ public struct MTMathListBuilder {
     }
     
     mutating func stopCommand(_ command: String, list:MTMathList, stopChar:Character?) -> MTMathList? {
-        if command == "right" {
+        if command == "right" || command == "mright" {
             if currentInnerAtom == nil {
                 let errorMessage = "Missing \\left";
                 self.setError(.missingLeft, message:errorMessage)
@@ -1604,6 +1723,17 @@ public struct MTMathListBuilder {
             } else {
                 let op = atom as! MTLargeOperator
                 op.limits = false
+            }
+            return true
+        } else if modifier == "displaylimits" {
+            // Limits above and below in display style and to the side otherwise, which is what an operator
+            // with limits already does
+            if atom?.type != .largeOperator {
+                let errorMessage = "Display limits can only be applied to an operator."
+                self.setError(.invalidLimits, message:errorMessage)
+            } else {
+                let op = atom as! MTLargeOperator
+                op.limits = true
             }
             return true
         }

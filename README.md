@@ -452,7 +452,7 @@ This is a list of formula types that the library currently supports:
 * Square roots and n-th roots
 * Calculus symbols - limits, derivatives, integrals (including `\iint`, `\iiint`, `\iiiint`)
 * Big operators (e.g. product, sum)
-* Big delimiters (using `\left` and `\right`)
+* Big delimiters (using `\left` and `\right`, or `\mleft` and `\mright`)
 * Manual delimiter sizing (`\big`, `\Big`, `\bigg`, `\Bigg` and variants)
 * Greek alphabet
 * Unicode math symbols typed directly (`×`, `÷`, `≤`, `≠`, `→`, `α`, ...) and non-Latin text such as Chinese
@@ -478,6 +478,7 @@ This is a list of formula types that the library currently supports:
 * Style commands (`\displaystyle`, `\textstyle`)
 * Size commands (`\tiny`, `\scriptsize`, `\footnotesize`, `\small`, `\normalsize`, `\large`, `\Large`, `\LARGE`, `\huge`, `\Huge`)
 * Style-dependent content (`\mathchoice{display}{text}{script}{scriptscript}`, chosen by the style where it is typeset)
+* Commands MathLive writes: `\displaylimits`, `\displaylines{...}`, `\char"2254`, `\ldotp`, and `\C`, `\N`, `\Q`, `\R`, `\Z` for `\mathbb{C}`, ...
 * Custom operators (`\operatorname`, `\operatorname*`)
 * Atom classes for spacing (`\mathord`, `\mathop`, `\mathbin`, `\mathrel`, `\mathopen`, `\mathclose`, `\mathpunct`, `\mathinner`)
 * Dirac notation (`\bra`, `\ket`, `\braket`)
