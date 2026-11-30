@@ -475,6 +475,7 @@ This is a list of formula types that the library currently supports:
 * Change bold, roman, caligraphic and other font styles (`\bf`, `\text`, etc.)
 * Style commands (`\displaystyle`, `\textstyle`)
 * Custom operators (`\operatorname`, `\operatorname*`)
+* Atom classes for spacing (`\mathord`, `\mathop`, `\mathbin`, `\mathrel`, `\mathopen`, `\mathclose`, `\mathpunct`, `\mathinner`)
 * Dirac notation (`\bra`, `\ket`, `\braket`)
 * Most commonly used math symbols
 * Colors for both text and background

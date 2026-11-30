@@ -113,6 +113,12 @@ class MTAtomTokenizer {
                 }
             }
 
+            if let atomClass = (atom as? MTInner)?.atomClass {
+                // \mathbin{...}, \mathrel{...} and the like: a group spaced as an atom of that class
+                leftType = atomClass
+                rightType = atomClass
+            }
+
             if atomTokenizer.font !== font {
                 // Text drawn by the display generator needs the font it was measured with
                 for i in start..<elements.count {
@@ -1283,7 +1289,14 @@ class MTAtomTokenizer {
 
     private func tokenizeInner(_ inner: MTInner, prevAtom: MTMathAtom?, atomIndex: Int) -> MTBreakableElement? {
         let typesetter = MTTypesetter(withFont: font, style: style, cramped: cramped, spaced: false)
-        guard let display = typesetter.makeLeftRight(inner) else { return nil }
+        let innerDisplay: MTDisplay?
+        if inner.leftBoundary == nil && inner.rightBoundary == nil {
+            // A group without boundaries (\mathbin{...}, \mathinner{...}): its list laid out as one piece
+            innerDisplay = MTTypesetter.createLineForMathList(inner.innerList, font: font, style: style, cramped: cramped, spaced: false)
+        } else {
+            innerDisplay = typesetter.makeLeftRight(inner)
+        }
+        guard let display = innerDisplay else { return nil }
 
         return MTBreakableElement(
             content: .display(display),
