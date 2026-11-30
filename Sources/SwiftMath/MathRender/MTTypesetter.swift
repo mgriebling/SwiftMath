@@ -80,8 +80,8 @@ func getInterElementSpaceArrayIndexForType(_ type:MTMathAtomType, row:Bool) -> I
         // Numbers, variables, and unary operators are treated as ordinary
         case .number, .variable, .unaryOperator:
             return 0
-        // Decorative types (accent, underline, overline, boxed) are treated as ordinary
-        case .accent, .underline, .overline, .boxed:
+        // Decorative types (accent, underline, overline, boxed, enclose) are treated as ordinary
+        case .accent, .underline, .overline, .boxed, .enclose:
             return 0
         // A math choice is replaced by its chosen list before it is spaced
         case .mathChoice:
@@ -1395,6 +1395,28 @@ class MTTypesetter {
         guard let mathTable = styleFont.mathTable,
               let inner = MTTypesetter.createLineForMathList(boxed.innerList ?? MTMathList(), font: font, style: .display, cramped: cramped) else { return nil }
         let display = MTBoxDisplay(withInner: inner, padding: styleFont.fontSize * 0.3, ruleThickness: mathTable.fractionRuleThickness, range: boxed.indexRange)
+        display.position = currentPosition
+        return display
+    }
+
+    // MARK: - Enclose
+
+    func makeEnclose(_ enclose: MTEnclose) -> MTDisplay? {
+        // In the current style. \cancel adds no space around its argument; the others are 0.3em
+        // from their lines by default, like \boxed, and the lines are as thick as a fraction rule.
+        // The font is already the size of the current style.
+        guard let font, let mathTable = font.mathTable,
+              let inner = MTTypesetter.createLineForMathList(enclose.innerList ?? MTMathList(), font: font, style: style, cramped: cramped) else { return nil }
+        let fontSize = font.fontSize
+        let xHeight = mathTable.accentBaseHeight
+        let defaultPadding = enclose.command.isCancel ? 0 : fontSize * 0.3
+        let padding = enclose.padding?.length(fontSize: fontSize, xHeight: xHeight) ?? defaultPadding
+        let lineWidth = enclose.lineWidth?.length(fontSize: fontSize, xHeight: xHeight) ?? mathTable.fractionRuleThickness
+        let display = MTBoxDisplay(withInner: inner, padding: max(padding, 0), ruleThickness: max(lineWidth, 0), notation: enclose.notation, range: enclose.indexRange)
+        display.lineColor = enclose.colorString.flatMap { MTColor(fromHexString: $0) }
+        display.fillColor = enclose.backgroundColorString.flatMap { MTColor(fromHexString: $0) }
+        display.lineStyle = enclose.lineStyle
+        display.cornerRadius = fontSize * 0.25
         display.position = currentPosition
         return display
     }

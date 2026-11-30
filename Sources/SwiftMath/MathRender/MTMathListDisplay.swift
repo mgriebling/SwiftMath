@@ -869,7 +869,8 @@ class MTLineSegmentDisplay : MTLineDisplay {
 
 // MARK: - MTBoxDisplay
 
-/// Rendering of a list with a frame around it (`\boxed`)
+/// Rendering of a list with a frame around it (`\boxed`), or with the lines of `\cancel`,
+/// `\enclose` or `\bbox` over or around it
 class MTBoxDisplay : MTDisplay {
 
     /** A display representing the boxed list. Its position is relative to the parent and is
@@ -879,17 +880,45 @@ class MTBoxDisplay : MTDisplay {
     var padding: CGFloat = 0
     /// Thickness of the frame
     var ruleThickness: CGFloat = 0
+    /// The lines drawn: a frame for `\boxed`
+    var notation: MTEncloseNotation = .box
+    /// Color of the lines, if it is not the text color
+    var lineColor: MTColor?
+    var lineStyle = MTEncloseLineStyle.solid
+    /// Color the box is filled with, if any
+    var fillColor: MTColor?
+    /// Radius of the corners of a rounded box
+    var cornerRadius: CGFloat = 0
+    /// Distance from the list to the left and right edges of the display
+    private(set) var horizontalMargin: CGFloat = 0
+    /// Distance from the list to the top and bottom edges of the display
+    private(set) var verticalMargin: CGFloat = 0
 
-    init(withInner inner: MTMathListDisplay?, padding: CGFloat, ruleThickness: CGFloat, range: NSRange) {
+    convenience init(withInner inner: MTMathListDisplay?, padding: CGFloat, ruleThickness: CGFloat, range: NSRange) {
+        self.init(withInner: inner, padding: padding, ruleThickness: ruleThickness, notation: .box, range: range)
+    }
+
+    init(withInner inner: MTMathListDisplay?, padding: CGFloat, ruleThickness: CGFloat, notation: MTEncloseNotation, range: NSRange) {
         super.init()
         self.inner = inner
         self.padding = padding
         self.ruleThickness = ruleThickness
+        self.notation = notation
         self.range = range
-        let margin = padding + ruleThickness
-        self.width = (inner?.width ?? 0) + 2 * margin
-        self.ascent = (inner?.ascent ?? 0) + margin
-        self.descent = (inner?.descent ?? 0) + margin
+        // Lines around the list take up their thickness; strikes are drawn over it.
+        let lines = notation.isDisjoint(with: MTEncloseNotation.frames) ? 0 : ruleThickness
+        horizontalMargin = padding + lines
+        verticalMargin = padding + lines
+        if notation.contains(.circle) {
+            // An ellipse through the corners of the padded list, with the proportions of the list
+            let innerWidth = (inner?.width ?? 0) + 2 * padding
+            let innerHeight = (inner?.ascent ?? 0) + (inner?.descent ?? 0) + 2 * padding
+            horizontalMargin += innerWidth * (CGFloat(2).squareRoot() - 1) / 2
+            verticalMargin += innerHeight * (CGFloat(2).squareRoot() - 1) / 2
+        }
+        self.width = (inner?.width ?? 0) + 2 * horizontalMargin
+        self.ascent = (inner?.ascent ?? 0) + verticalMargin
+        self.descent = (inner?.descent ?? 0) + verticalMargin
     }
 
     override var textColor: MTColor? {
@@ -903,21 +932,72 @@ class MTBoxDisplay : MTDisplay {
     override var position: CGPoint {
         set {
             super.position = newValue
-            inner?.position = CGPointMake(newValue.x + padding + ruleThickness, newValue.y)
+            inner?.position = CGPointMake(newValue.x + horizontalMargin, newValue.y)
         }
         get { super.position }
     }
 
     override func draw(_ context: CGContext) {
         super.draw(context)
+        let bounds = CGRect(x: position.x, y: position.y - descent, width: width, height: ascent + descent)
+        // The frame is drawn inside the box: its outer edge is the edge of the display.
+        let frame = bounds.insetBy(dx: ruleThickness / 2, dy: ruleThickness / 2)
+        let radius = min(cornerRadius, frame.width / 2, frame.height / 2)
+
+        if let fillColor {
+            context.saveGState()
+            context.setFillColor(fillColor.cgColor)
+            if notation.contains(.circle) {
+                context.fillEllipse(in: frame)
+            } else if notation.contains(.roundedBox) {
+                context.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                context.fillPath()
+            } else {
+                context.fill(bounds)
+            }
+            context.restoreGState()
+        }
+
         inner?.draw(context)
+        // A line of no thickness is not drawn (Core Graphics would draw it one pixel wide)
+        guard ruleThickness > 0 else { return }
 
         context.saveGState()
-        context.setStrokeColor((textColor ?? MTColor.black).cgColor)
+        context.setStrokeColor((lineColor ?? textColor ?? MTColor.black).cgColor)
         context.setLineWidth(ruleThickness)
-        // The frame is drawn inside the box: its outer edge is the edge of the display.
-        let frame = CGRect(x: position.x, y: position.y - descent, width: width, height: ascent + descent)
-        context.stroke(frame.insetBy(dx: ruleThickness / 2, dy: ruleThickness / 2))
+        switch lineStyle {
+        case .solid: break
+        case .dashed: context.setLineDash(phase: 0, lengths: [3 * ruleThickness, 2 * ruleThickness])
+        case .dotted: context.setLineDash(phase: 0, lengths: [ruleThickness, ruleThickness])
+        }
+        if notation.contains(.box) {
+            context.stroke(frame)
+        }
+        if notation.contains(.roundedBox) {
+            context.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.strokePath()
+        }
+        if notation.contains(.circle) {
+            context.strokeEllipse(in: frame)
+        }
+
+        // Single sides and strikes. The strikes cross the list itself, corner to corner, as in MathLive.
+        let content = CGRect(x: position.x + horizontalMargin, y: position.y - (inner?.descent ?? 0),
+                             width: inner?.width ?? 0, height: (inner?.ascent ?? 0) + (inner?.descent ?? 0))
+        var lines = [(CGPoint, CGPoint)]()
+        if notation.contains(.top) { lines.append((CGPoint(x: bounds.minX, y: frame.maxY), CGPoint(x: bounds.maxX, y: frame.maxY))) }
+        if notation.contains(.bottom) { lines.append((CGPoint(x: bounds.minX, y: frame.minY), CGPoint(x: bounds.maxX, y: frame.minY))) }
+        if notation.contains(.left) { lines.append((CGPoint(x: frame.minX, y: bounds.minY), CGPoint(x: frame.minX, y: bounds.maxY))) }
+        if notation.contains(.right) { lines.append((CGPoint(x: frame.maxX, y: bounds.minY), CGPoint(x: frame.maxX, y: bounds.maxY))) }
+        if notation.contains(.horizontalStrike) { lines.append((CGPoint(x: content.minX, y: content.midY), CGPoint(x: content.maxX, y: content.midY))) }
+        if notation.contains(.verticalStrike) { lines.append((CGPoint(x: content.midX, y: content.minY), CGPoint(x: content.midX, y: content.maxY))) }
+        if notation.contains(.upDiagonalStrike) { lines.append((CGPoint(x: content.minX, y: content.minY), CGPoint(x: content.maxX, y: content.maxY))) }
+        if notation.contains(.downDiagonalStrike) { lines.append((CGPoint(x: content.minX, y: content.maxY), CGPoint(x: content.maxX, y: content.minY))) }
+        for (start, end) in lines {
+            context.move(to: start)
+            context.addLine(to: end)
+        }
+        context.strokePath()
         context.restoreGState()
     }
 }

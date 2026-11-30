@@ -73,6 +73,8 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
     /// A choice of four math lists, one per style (\mathchoice). The list for the style in effect
     /// where the atom is typeset takes its place.
     case mathChoice
+    /// A math list with lines over or around it (\cancel, \enclose, \bbox). Does not exist in TeX.
+    case enclose
     
     // Atoms after this point are not part of TeX and do not have the usual structure.
     
@@ -119,6 +121,7 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
             case .boxed:          return "Boxed"
             case .size:           return "Size"
             case .mathChoice:     return "Math Choice"
+            case .enclose:        return "Enclose"
             case .table:          return "Table"
         }
     }
@@ -257,6 +260,8 @@ public class MTMathAtom: NSObject {
                 return MTMathSize(self as? MTMathSize)
             case .mathChoice:
                 return MTMathChoice(self as? MTMathChoice)
+            case .enclose:
+                return MTEnclose(self as? MTEnclose)
             case .table:
                 return MTMathTable(self as! MTMathTable)
             default:
@@ -996,6 +1001,217 @@ public class MTMathChoice: MTMathAtom {
         newChoice.script = newChoice.script?.finalized
         newChoice.scriptScript = newChoice.scriptScript?.finalized
         return newChoice
+    }
+}
+
+// MARK: - MTDimension
+/** A dimension as it is written in LaTeX, such as `0.3em` or `-2pt`.
+
+ Units tied to the font scale with it. The absolute units are taken in a 10pt font, as MathLive
+ does: a point is a tenth of an em, so a formula keeps its proportions at any font size. */
+public struct MTDimension: Equatable {
+    public enum Unit: String, CaseIterable {
+        case em, ex, mu, pt, px, mm, cm, `in`, bp, pc, dd
+    }
+
+    public var value: CGFloat
+    public var unit: Unit
+
+    public init(_ value: CGFloat, _ unit: Unit) {
+        self.value = value
+        self.unit = unit
+    }
+
+    /// Reads a number with an optional unit, such as `-0.5em`, `.1 em` or `3` (points, as in TeX).
+    /// Returns nil if the string is not a dimension.
+    public init?(string: String) {
+        let trimmed = string.trimmingCharacters(in: .whitespaces)
+        let number = trimmed.prefix { $0.isASCII && ($0.isNumber || $0 == "." || $0 == "-" || $0 == "+") }
+        guard let value = Double(number) else { return nil }
+        let unitName = trimmed.dropFirst(number.count).trimmingCharacters(in: .whitespaces).lowercased()
+        if unitName.isEmpty {
+            self.init(CGFloat(value), .pt)
+        } else if let unit = Unit(rawValue: unitName) {
+            self.init(CGFloat(value), unit)
+        } else {
+            return nil
+        }
+    }
+
+    /// TeX points per unit for the absolute units
+    private static let pointsPerUnit: [Unit: CGFloat] = [
+        .pt: 1, .px: 3.0 / 4, .mm: 7227.0 / 2540, .cm: 7227.0 / 254, .in: 72.27,
+        .bp: 803.0 / 800, .pc: 12, .dd: 1238.0 / 1157,
+    ]
+
+    /// The length in a font of size `fontSize` whose x-height is `xHeight`
+    public func length(fontSize: CGFloat, xHeight: CGFloat) -> CGFloat {
+        switch unit {
+        case .em: return value * fontSize
+        case .ex: return value * xHeight
+        case .mu: return value * fontSize / 18
+        default: return value * fontSize / 10 * (Self.pointsPerUnit[unit] ?? 1)
+        }
+    }
+
+    public var string: String {
+        // Plain decimal, never an exponent, which `init?(string:)` could not read back
+        var number = String(format: "%.10f", Double(value))
+        while number.hasSuffix("0") { number.removeLast() }
+        if number.hasSuffix(".") { number.removeLast() }
+        if number == "-0" { number = "0" }
+        return number + unit.rawValue
+    }
+}
+
+// MARK: - MTEnclose
+
+/** The lines `MTEnclose` draws: the notations of MathML's `menclose`, which `\enclose` names. */
+public struct MTEncloseNotation: OptionSet {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public static let box = MTEncloseNotation(rawValue: 1 << 0)
+    public static let roundedBox = MTEncloseNotation(rawValue: 1 << 1)
+    public static let circle = MTEncloseNotation(rawValue: 1 << 2)
+    public static let top = MTEncloseNotation(rawValue: 1 << 3)
+    public static let bottom = MTEncloseNotation(rawValue: 1 << 4)
+    public static let left = MTEncloseNotation(rawValue: 1 << 5)
+    public static let right = MTEncloseNotation(rawValue: 1 << 6)
+    public static let horizontalStrike = MTEncloseNotation(rawValue: 1 << 7)
+    public static let verticalStrike = MTEncloseNotation(rawValue: 1 << 8)
+    public static let upDiagonalStrike = MTEncloseNotation(rawValue: 1 << 9)
+    public static let downDiagonalStrike = MTEncloseNotation(rawValue: 1 << 10)
+
+    /// The lines around the list, which take up the thickness of a line on each side
+    static let frames: MTEncloseNotation = [.box, .roundedBox, .circle, .top, .bottom, .left, .right]
+
+    /// The names `\enclose` takes, in the order they are written back
+    static let names: [(String, MTEncloseNotation)] = [
+        ("box", .box), ("roundedbox", .roundedBox), ("circle", .circle),
+        ("top", .top), ("bottom", .bottom), ("left", .left), ("right", .right),
+        ("horizontalstrike", .horizontalStrike), ("verticalstrike", .verticalStrike),
+        ("updiagonalstrike", .upDiagonalStrike), ("downdiagonalstrike", .downDiagonalStrike),
+    ]
+
+    /// Reads a list of notation names separated by spaces or commas. `madruwb` and `actuarial`
+    /// are two sides of a box; names that are not drawn (`longdiv`, `phasorangle`,
+    /// `updiagonalarrow`) and unknown ones are left out, as MathLive leaves out unknown ones.
+    public init(names: String) {
+        self = []
+        for name in names.lowercased().split(whereSeparator: { $0 == "," || $0 == " " }) {
+            if let notation = Self.names.first(where: { $0.0 == name })?.1 {
+                insert(notation)
+            } else if name == "madruwb" {
+                insert([.bottom, .right])
+            } else if name == "actuarial" {
+                insert([.top, .right])
+            }
+        }
+    }
+
+    /// The notation names, separated by spaces
+    public var string: String {
+        Self.names.filter { contains($0.1) }.map { $0.0 }.joined(separator: " ")
+    }
+}
+
+/** The command an `MTEnclose` was written with. */
+public enum MTEncloseCommand: String {
+    case cancel, bcancel, xcancel, enclose, bbox
+
+    /// `\cancel`, `\bcancel` and `\xcancel` strike their argument without adding space around it
+    var isCancel: Bool { self == .cancel || self == .bcancel || self == .xcancel }
+}
+
+/** How the lines of an `MTEnclose` are drawn. */
+public enum MTEncloseLineStyle: String {
+    case solid, dashed, dotted
+}
+
+/** An atom representing a math list with lines over or around it, from MathJax and MathLive:
+ `\cancel`, `\bcancel` and `\xcancel` strike the list, `\enclose{notation}[style]{...}` draws the
+ notations of MathML's `menclose`, and `\bbox[padding,border: ...,background]{...}` puts it in a box
+ with an optional border and background. Colors are hex colors (`#ff0000`), as for `\color`; a
+ color written another way is kept for `string` but not drawn. */
+public class MTEnclose: MTMathAtom {
+    public var command = MTEncloseCommand.enclose
+    public var notation: MTEncloseNotation = []
+    public var innerList: MTMathList?
+    /// Space between the list and the lines; nil for none with `\cancel` and 0.3em otherwise
+    public var padding: MTDimension?
+    /// Thickness of the lines; nil for the thickness of a fraction rule
+    public var lineWidth: MTDimension?
+    public var lineStyle = MTEncloseLineStyle.solid
+    /// Color of the lines; nil for the text color
+    public var colorString: String?
+    /// Color behind the list; nil for none
+    public var backgroundColorString: String?
+
+    init(_ enclose: MTEnclose?) {
+        super.init(enclose)
+        self.type = .enclose
+        self.command = enclose?.command ?? .enclose
+        self.notation = enclose?.notation ?? []
+        self.innerList = MTMathList(enclose?.innerList)
+        self.padding = enclose?.padding
+        self.lineWidth = enclose?.lineWidth
+        self.lineStyle = enclose?.lineStyle ?? .solid
+        self.colorString = enclose?.colorString
+        self.backgroundColorString = enclose?.backgroundColorString
+    }
+
+    override init() {
+        super.init()
+        self.type = .enclose
+    }
+
+    /// Scripts are set after the box, as for an ordinary atom
+    override func isScriptAllowed() -> Bool { true }
+
+    /// The LaTeX for this atom around `body`, the LaTeX of its list
+    func latex(withBody body: String) -> String {
+        switch command {
+        case .cancel, .bcancel, .xcancel:
+            return "\\\(command.rawValue){\(body)}"
+        case .enclose:
+            var style = [String]()
+            if let backgroundColorString {
+                style.append("mathbackground=\"\(backgroundColorString)\"")
+            }
+            if lineWidth != nil || lineStyle != .solid {
+                style.append([lineWidth?.string, lineStyle.rawValue, colorString ?? "currentColor"].compactMap { $0 }.joined(separator: " "))
+            } else if let colorString {
+                style.append("mathcolor=\"\(colorString)\"")
+            }
+            if let padding {
+                style.append("padding=\"\(padding.string)\"")
+            }
+            let options = style.isEmpty ? "" : "[\(style.joined(separator: ","))]"
+            return "\\enclose{\(notation.string)}\(options){\(body)}"
+        case .bbox:
+            var options = [String]()
+            if let padding {
+                options.append(padding.string)
+            }
+            if notation.contains(.box) {
+                options.append("border: " + [lineWidth?.string, lineStyle.rawValue, colorString].compactMap { $0 }.joined(separator: " "))
+            }
+            if let backgroundColorString {
+                options.append(backgroundColorString)
+            }
+            return "\\bbox" + (options.isEmpty ? "" : "[\(options.joined(separator: ","))]") + "{\(body)}"
+        }
+    }
+
+    public override var string: String {
+        latex(withBody: self.innerList?.string ?? "")
+    }
+
+    override public var finalized: MTMathAtom {
+        let newEnclose = super.finalized as! MTEnclose
+        newEnclose.innerList = newEnclose.innerList?.finalized
+        return newEnclose
     }
 }
 

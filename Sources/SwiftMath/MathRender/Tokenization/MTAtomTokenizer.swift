@@ -247,6 +247,9 @@ class MTAtomTokenizer {
         case .boxed:
             return tokenizeBoxed(atom as! MTBoxed, prevAtom: prevAtom, atomIndex: atomIndex)
 
+        case .enclose:
+            return tokenizeEnclose(atom as! MTEnclose, prevAtom: prevAtom, atomIndex: atomIndex)
+
         case .inner:
             return tokenizeInner(atom as! MTInner, prevAtom: prevAtom, atomIndex: atomIndex)
 
@@ -1281,6 +1284,30 @@ class MTAtomTokenizer {
             parentId: nil,
             originalAtom: boxed,
             indexRange: boxed.indexRange,
+            color: nil,
+            backgroundColor: nil,
+            indivisible: true
+        )
+    }
+
+    private func tokenizeEnclose(_ enclose: MTEnclose, prevAtom: MTMathAtom?, atomIndex: Int) -> MTBreakableElement? {
+        let typesetter = MTTypesetter(withFont: font, style: style, cramped: cramped, spaced: false)
+        guard let display = typesetter.makeEnclose(enclose) else { return nil }
+
+        return MTBreakableElement(
+            content: .display(display),
+            width: display.width,
+            height: display.ascent + display.descent,
+            ascent: display.ascent,
+            descent: display.descent,
+            isBreakBefore: true,
+            isBreakAfter: true,
+            penaltyBefore: MTBreakPenalty.good,
+            penaltyAfter: MTBreakPenalty.good,
+            groupId: nil,
+            parentId: nil,
+            originalAtom: enclose,
+            indexRange: enclose.indexRange,
             color: nil,
             backgroundColor: nil,
             indivisible: true
