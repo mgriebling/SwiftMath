@@ -1367,23 +1367,32 @@ public struct MTMathListBuilder {
         if command == "em" {
             fontName = "emph"
         } else if let arguments = Self.fontSwitchArguments[command] {
-            if !self.expectCharacter("{") {
-                self.setError(.characterNotFound, message:"Missing {")
-                return true
-            }
             var argument = ""
-            var closed = false
-            while self.hasCharacters {
-                let ch = self.getNextCharacter()
-                if ch == "}" {
-                    closed = true
-                    break
+            if self.expectCharacter("{") {
+                // Read up to the matching closing brace; nested braces are part of the argument.
+                var depth = 1
+                while self.hasCharacters {
+                    let ch = self.getNextCharacter()
+                    if ch == "{" {
+                        depth += 1
+                    } else if ch == "}" {
+                        depth -= 1
+                        if depth == 0 { break }
+                    }
+                    argument.append(ch)
                 }
-                argument.append(ch)
-            }
-            if !closed {
-                self.setError(.characterNotFound, message:"Missing }")
-                return true
+                if depth > 0 {
+                    self.setError(.characterNotFound, message:"Missing }")
+                    return true
+                }
+            } else {
+                // Without braces the argument is a single token, as in TeX (`\fontshape n`).
+                let ch: Character? = self.hasCharacters ? self.getNextCharacter() : nil
+                if ch == nil || ch == "}" {
+                    self.setError(.characterNotFound, message:"Missing argument for \\\(command)")
+                    return true
+                }
+                argument = ch == "\\" ? self.readCommand() : String(ch!)
             }
             fontName = arguments[argument.trimmingCharacters(in: .whitespaces)]
         } else {

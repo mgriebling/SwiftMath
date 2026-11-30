@@ -42,6 +42,9 @@ final class TextFontCommandsTests: XCTestCase {
         let fraction = try XCTUnwrap(try build("\\frac{\\em a}{b}").atoms.first as? MTFraction)
         XCTAssertEqual(fraction.numerator?.atoms.first?.fontStyle, .italic)
         XCTAssertEqual(fraction.denominator?.atoms.first?.fontStyle, .defaultStyle)
+        // Styles do not combine and emphasis does not toggle back to upright.
+        XCTAssertEqual(try styles("\\textbf{\\em x}"), [.italic])
+        XCTAssertEqual(try styles("\\emph{\\emph{x}}"), [.italic])
     }
 
     func testFontSwitchesWithAnArgument() throws {
@@ -72,10 +75,25 @@ final class TextFontCommandsTests: XCTestCase {
     func testUnknownSwitchArgumentKeepsTheStyle() throws {
         XCTAssertEqual(try styles("\\text{{\\fontfamily{Comic Sans} a}}"), [.roman])
         XCTAssertEqual(try styles("\\textbf{{\\fontshape{auto}a}}"), [.bold])
+        let atoms = try build("\\text{{\\fontshape{zz}ab}}").atoms
+        XCTAssertEqual(atoms.map { $0.nucleus }, ["a", "b"])
+        XCTAssertEqual(atoms.map { $0.fontStyle }, [.roman, .roman])
+        XCTAssertEqual(try styles("\\text{{\\fontfamily{{cm}tt}a}}"), [.roman])
+    }
+
+    func testUnbracedSwitchArgumentIsOneToken() throws {
+        // As in TeX, `\fontshape sc` takes "s" as its argument and "c" is text.
+        let atoms = try build("\\text{{\\fontseries b x} y}").atoms
+        XCTAssertEqual(atoms.map { $0.nucleus }, ["x", " ", "y"])
+        XCTAssertEqual(atoms.map { $0.fontStyle }, [.bold, .roman, .roman])
+        let shape = try build("\\text{\\fontshape sc}").atoms
+        XCTAssertEqual(shape.map { $0.nucleus }, ["c"])
+        XCTAssertEqual(shape.first?.fontStyle, .roman)
+        XCTAssertEqual(try styles("{\\fontseries\\relax a}"), [.defaultStyle])
     }
 
     func testMissingSwitchArgumentIsAnError() {
-        for latex in ["\\fontshape x", "\\fontseries{b"] {
+        for latex in ["\\fontshape", "{\\fontshape}", "\\fontseries{b", "\\fontfamily{{cmtt}"] {
             var error: NSError?
             XCTAssertNil(MTMathListBuilder.build(fromString: latex, error: &error), latex)
             XCTAssertNotNil(error, latex)
