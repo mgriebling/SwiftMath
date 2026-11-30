@@ -472,6 +472,7 @@ This is a list of formula types that the library currently supports:
 * Multi-line subscripts and limits (`\substack`)
 * Equation alignment
 * Change bold, roman, caligraphic and other font styles (`\bf`, `\text`, etc.)
+* Text and font commands written by MathLive (`\mbox`, `\emph`, `{\em ...}`, `\textup`, `\textmd`, `\textsl`, `\textsc`, `\textlf`, `\fontshape`, `\fontseries`, `\fontfamily`; slanted, small caps and light text use the nearest available style)
 * Style commands (`\displaystyle`, `\textstyle`)
 * Custom operators (`\operatorname`, `\operatorname*`)
 * Dirac notation (`\bra`, `\ket`, `\braket`)
