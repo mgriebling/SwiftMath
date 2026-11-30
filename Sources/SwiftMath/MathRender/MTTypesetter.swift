@@ -84,7 +84,7 @@ func getInterElementSpaceArrayIndexForType(_ type:MTMathAtomType, row:Bool) -> I
         case .accent, .underline, .overline, .boxed:
             return 0
         // Special types that don't typically participate in spacing are treated as ordinary
-        case .boundary, .space, .style:
+        case .boundary, .space, .style, .size:
             return 0
     }
 }
@@ -561,6 +561,9 @@ class MTTypesetter {
         return preprocessed
     }
     
+    /// The smallest font size a size command scales to, the minimum `getStyleSize` keeps for scripts
+    static let minimumFontSize: CGFloat = 6.0
+
     // returns the size of the font in this style
     static func getStyleSize(_ style:MTLineStyle, font:MTFont?) -> CGFloat {
         let original = font!.fontSize

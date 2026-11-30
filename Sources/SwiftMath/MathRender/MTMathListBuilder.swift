@@ -93,6 +93,12 @@ public struct MTMathListBuilder {
     var currentFontStyle:MTFontStyle
     var spacesAllowed:Bool
     var mathMode: MathMode = .display
+    /// Size in effect (\large and the like), relative to \normalsize
+    var currentSize: CGFloat = 1
+    /// Size of the list being built: the size in effect where it started, which its font will have
+    var listSize: CGFloat = 1
+    /// True while reading a group or a font argument whose atoms go into the enclosing list
+    var buildsIntoEnclosingList = false
 
     /** Contains any error that occurred during parsing. */
     var error:NSError?
@@ -198,6 +204,19 @@ public struct MTMathListBuilder {
         .text: "textstyle",
         .script: "scriptstyle",
         .scriptOfScript: "scriptscriptstyle"
+    ]
+    
+    public static let sizeToCommands: [CGFloat: String] = [
+        0.5 : "tiny",
+        0.7 : "scriptsize",
+        0.8 : "footnotesize",
+        0.9 : "small",
+        1 : "normalsize",
+        1.2 : "large",
+        1.44 : "Large",
+        1.728 : "LARGE",
+        2.074 : "huge",
+        2.488 : "Huge",
     ]
 
     // Comprehensive mapping of \not command combinations to Unicode negated symbols
@@ -482,6 +501,18 @@ public struct MTMathListBuilder {
         let groupFontStyle = currentFontStyle
         defer { currentFontStyle = groupFontStyle }
         var prevAtom: MTMathAtom? = nil
+        // A size command applies to the rest of its group or argument, and a list that is not
+        // laid out in the enclosing one (a numerator, a script) has the size in effect where it starts
+        let sizeBefore = currentSize
+        let listSizeBefore = listSize
+        if !buildsIntoEnclosingList {
+            listSize = currentSize
+        }
+        buildsIntoEnclosingList = false
+        defer {
+            currentSize = sizeBefore
+            listSize = listSizeBefore
+        }
         while self.hasCharacters {
             if error != nil { return nil } // If there is an error thus far then bail out.
             
@@ -527,12 +558,14 @@ public struct MTMathListBuilder {
                 continue
             } else if char == "{" {
                 // this puts us in a recursive routine, and sets oneCharOnly to false and no stop character
+                buildsIntoEnclosingList = true
                 if let subList = self.buildInternal(false, stopChar: "}") {
-                    prevAtom = subList.atoms.last
+                    prevAtom = Self.lastAtom(of: subList) ?? prevAtom
                     list.append(subList)
                     if oneCharOnly {
                         return list
                     }
+                    self.restoreSize(after: subList, in: list)
                 }
                 continue
             } else if char == "}" {
@@ -572,13 +605,15 @@ public struct MTMathListBuilder {
                     spacesAllowed = command.hasPrefix("text") || command == "mbox" || command == "emph"
                     let oldFontStyle = currentFontStyle
                     currentFontStyle = fontStyle
+                    buildsIntoEnclosingList = true
                     if let sublist = self.buildInternal(true) {
                         // Restore the font style.
                         currentFontStyle = oldFontStyle
                         spacesAllowed = oldSpacesAllowed
                         
-                        prevAtom = sublist.atoms.last
+                        prevAtom = Self.lastAtom(of: sublist) ?? prevAtom
                         list.append(sublist)
+                        self.restoreSize(after: sublist, in: list)
                         if oneCharOnly {
                             return list
                         }
@@ -651,6 +686,24 @@ public struct MTMathListBuilder {
                         innerAtom.fontStyle = currentFontStyle
                     }
                 }
+            }
+            if let size = atom as? MTMathSize {
+                // The typesetter scales the font of the list, which already has the size the list started with
+                size.scale = size.size / listSize
+                currentSize = size.size
+                // Spaces after a command are skipped, also in text (\text{\Huge A})
+                while spacesAllowed && self.hasCharacters {
+                    if self.getNextCharacter() != " " {
+                        self.unlookCharacter()
+                        break
+                    }
+                }
+                list.add(size)
+                // A script after the size command belongs to the atom before it
+                if oneCharOnly {
+                    return list
+                }
+                continue
             }
             list.add(atom)
             prevAtom = atom
@@ -848,6 +901,13 @@ public struct MTMathListBuilder {
                 } else if atom.type == .style {
                     if let style = atom as? MTMathStyle {
                         if let command = Self.styleToCommands[style.style] {
+                            str += "\\\(command) "
+                        }
+                    }
+                } else if atom.type == .size {
+                    if let size = atom as? MTMathSize {
+                        // A size that has no command is written as the nearest one
+                        if let command = Self.sizeToCommands[size.size] ?? Self.sizeToCommands.min(by: { abs($0.key - size.size) < abs($1.key - size.size) })?.value {
                             str += "\\\(command) "
                         }
                     }
@@ -1898,6 +1958,19 @@ public struct MTMathListBuilder {
         return nil
     }
     
+    /// The last atom of a list that a script can go on, i.e. not a size command
+    static func lastAtom(of list: MTMathList) -> MTMathAtom? {
+        list.atoms.last { $0.type != .size }
+    }
+
+    /// After a group or a font argument that changed the size, goes back to the size in effect before it
+    mutating func restoreSize(after group: MTMathList, in list: MTMathList) {
+        guard let last = group.atoms.last(where: { $0.type == .size }) as? MTMathSize, last.size != currentSize else { return }
+        let size = MTMathSize(size: currentSize)
+        size.scale = currentSize / listSize
+        list.add(size)
+    }
+
     mutating func readCommand() -> String {
         let singleChars = "{}$#%&_| ,:>;!\\"
         if self.hasCharacters {

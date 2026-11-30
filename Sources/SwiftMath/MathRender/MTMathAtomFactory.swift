@@ -618,6 +618,18 @@ public class MTMathAtomFactory {
         "textstyle" : MTMathStyle(style: .text),
         "scriptstyle" : MTMathStyle(style: .script),
         "scriptscriptstyle" : MTMathStyle(style: .scriptOfScript),
+
+        // Size, relative to \normalsize (the sizes KaTeX uses)
+        "tiny" : MTMathSize(size: 0.5),
+        "scriptsize" : MTMathSize(size: 0.7),
+        "footnotesize" : MTMathSize(size: 0.8),
+        "small" : MTMathSize(size: 0.9),
+        "normalsize" : MTMathSize(size: 1),
+        "large" : MTMathSize(size: 1.2),
+        "Large" : MTMathSize(size: 1.44),
+        "LARGE" : MTMathSize(size: 1.728),
+        "huge" : MTMathSize(size: 2.074),
+        "Huge" : MTMathSize(size: 2.488),
     ]
 	
 	static var supportedAccentedCharacters: [Character: (String, String)] = [

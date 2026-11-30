@@ -40,6 +40,8 @@ class MTAtomTokenizer {
         var elements: [MTBreakableElement] = []
         var index = 0
         var currentStyle = self.style
+        // Scale from \large, \small and the like, relative to the font of the list
+        var currentSize: CGFloat = 1
         // Type of the previous atom, for the TeX space between it and the next one
         var previousType: MTMathAtomType? = nil
 
@@ -55,11 +57,21 @@ class MTAtomTokenizer {
                 continue
             }
 
+            // Check for size change atoms
+            if atom.type == .size, let sizeAtom = atom as? MTMathSize {
+                // Update size for subsequent atoms
+                currentSize = sizeAtom.scale
+                index += 1
+                continue
+            }
+
             // Create a tokenizer with the current style for this atom, and a font of its size
-            // (\scriptstyle makes the rest of the list smaller, \displaystyle in a script larger)
+            // (\scriptstyle makes the rest of the list smaller, \displaystyle in a script larger,
+            // \large and the like scale it)
             let atomTokenizer: MTAtomTokenizer
-            if currentStyle != self.style {
-                let styleFont = MTTypesetter.font(font, from: self.style, to: currentStyle)
+            if currentStyle != self.style || currentSize != 1 {
+                let sizeFont = currentSize == 1 ? font : font.copy(withSize: max(font.fontSize * currentSize, MTTypesetter.minimumFontSize))
+                let styleFont = MTTypesetter.font(sizeFont, from: self.style, to: currentStyle)
                 atomTokenizer = MTAtomTokenizer(font: styleFont, style: currentStyle, cramped: cramped, maxWidth: maxWidth)
             } else {
                 atomTokenizer = self

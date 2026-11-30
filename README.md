@@ -475,6 +475,7 @@ This is a list of formula types that the library currently supports:
 * Change bold, roman, caligraphic and other font styles (`\bf`, `\text`, etc.)
 * Text and font commands written by MathLive (`\mbox`, `\emph`, `{\em ...}`, `\textup`, `\textmd`, `\textsl`, `\textsc`, `\textlf`, `\fontshape`, `\fontseries`, `\fontfamily`; slanted, small caps and light text use the nearest available style)
 * Style commands (`\displaystyle`, `\textstyle`)
+* Size commands (`\tiny`, `\scriptsize`, `\footnotesize`, `\small`, `\normalsize`, `\large`, `\Large`, `\LARGE`, `\huge`, `\Huge`)
 * Custom operators (`\operatorname`, `\operatorname*`)
 * Atom classes for spacing (`\mathord`, `\mathop`, `\mathbin`, `\mathrel`, `\mathopen`, `\mathclose`, `\mathpunct`, `\mathinner`)
 * Dirac notation (`\bra`, `\ket`, `\braket`)
