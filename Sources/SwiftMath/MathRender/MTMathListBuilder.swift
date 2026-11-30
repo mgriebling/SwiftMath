@@ -225,6 +225,26 @@ public struct MTMathListBuilder {
         "mid": "\u{2224}",      // ∤
     ]
 
+    /// Commands that stand for a single ASCII character. They are not symbols, because a symbol
+    /// with the same nucleus would also make the character itself serialize as the command
+    /// (`<` as `\lt`).
+    public static let characterCommands: [String: Character] = [
+        "lt": "<",
+        "gt": ">",
+        "lbrack": "[",
+        "rbrack": "]",
+    ]
+
+    /// Constants and differentials that MathLive writes as commands. Each is the letter set upright,
+    /// like `\mathrm{d}` (ISO 80000-2).
+    public static let uprightLetterCommands: [String: Character] = [
+        "differentialD": "d",
+        "capitalDifferentialD": "D",
+        "exponentialE": "e",
+        "imaginaryI": "i",
+        "imaginaryJ": "j",
+    ]
+
     /// Delimiter sizing commands with their size multipliers (relative to font size).
     /// Values based on standard TeX: at 10pt, \big=8.5pt, \Big=11.5pt, \bigg=14.5pt, \Bigg=17.5pt
     /// These translate to approximately 0.85x, 1.15x, 1.45x, 1.75x of font size.
@@ -508,6 +528,16 @@ public struct MTMathListBuilder {
                         if oneCharOnly {
                             return list
                         }
+                    }
+                    continue
+                }
+                if let letter = Self.uprightLetterCommands[command], let upright = MTMathAtomFactory.atom(forCharacter: letter) {
+                    // Set upright whatever the current style is, as \mathrm{d} would be.
+                    upright.fontStyle = .roman
+                    list.add(upright)
+                    prevAtom = upright
+                    if oneCharOnly {
+                        return list
                     }
                     continue
                 }
@@ -804,6 +834,9 @@ public struct MTMathListBuilder {
     mutating func atomForCommand(_ command:String) -> MTMathAtom? {
         if let atom = MTMathAtomFactory.atom(forLatexSymbol: command) {
             return atom
+        }
+        if let character = Self.characterCommands[command] {
+            return MTMathAtomFactory.atom(forCharacter: character)
         }
         if let accent = MTMathAtomFactory.accent(withName: command) {
             // The command is an accent

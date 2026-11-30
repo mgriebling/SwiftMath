@@ -26,6 +26,19 @@ public class MTMathAtomFactory {
         "iff" : "Longleftrightarrow",
         "AA" : "angstrom",
         "dots" : "ldots",
+        // Arrow names from HTML entities (texvc, KaTeX and MathLive accept them)
+        "larr" : "leftarrow",
+        "rarr" : "rightarrow",
+        "lrarr" : "leftrightarrow",
+        "harr" : "leftrightarrow",
+        "Larr" : "Leftarrow",
+        "lArr" : "Leftarrow",
+        "Rarr" : "Rightarrow",
+        "rArr" : "Rightarrow",
+        "Lrarr" : "Leftrightarrow",
+        "lrArr" : "Leftrightarrow",
+        "Harr" : "Leftrightarrow",
+        "hArr" : "Leftrightarrow",
     ]
     
     public static let delimiters = [
@@ -74,6 +87,8 @@ public class MTMathAtomFactory {
         "rvert" : "|",
         "lVert" : "\u{2016}",
         "rVert" : "\u{2016}",
+        "lbrack" : "[",
+        "rbrack" : "]",
     ]
     
     private static let delimValueLock = NSLock()
@@ -247,6 +262,7 @@ public class MTMathAtomFactory {
         "longmapsto" : MTMathAtom(type: .relation, value: "\u{27FC}"),
         "hookrightarrow" : MTMathAtom(type: .relation, value: "\u{21AA}"),
         "hookleftarrow" : MTMathAtom(type: .relation, value: "\u{21A9}"),
+        "rightleftharpoons" : MTMathAtom(type: .relation, value: "\u{21CC}"),
 
 
         // Relations

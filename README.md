@@ -456,6 +456,7 @@ This is a list of formula types that the library currently supports:
 * Manual delimiter sizing (`\big`, `\Big`, `\bigg`, `\Bigg` and variants)
 * Greek alphabet
 * Unicode math symbols typed directly (`×`, `÷`, `≤`, `≠`, `→`, `α`, ...) and non-Latin text such as Chinese
+* Commands that MathLive writes (`\differentialD`, `\exponentialE`, `\imaginaryI`, `\lbrack`, `\lt`, `\gt`, `\rightleftharpoons` and arrow names such as `\rArr` and `\harr`)
 * Bold Greek symbols (`\boldsymbol`)
 * Combinatorics (`\binom`, `\choose` etc.)
 * Geometry symbols (e.g. angle, congruence etc.)
