@@ -729,6 +729,17 @@ public struct MTMathListBuilder {
                 } else if atom.type == .largeOperator {
                     let op = atom as! MTLargeOperator
                     let command = MTMathAtomFactory.latexSymbolName(for: atom)
+                    guard command != nil else {
+                        // A name with no command of its own (\operatorname{foo})
+                        str += "\\operatorname\(op.limits ? "*" : ""){\(op.nucleus)}"
+                        if op.superScript != nil {
+                            str += "^{\(mathListToString(op.superScript!))}"
+                        }
+                        if op.subScript != nil {
+                            str += "_{\(mathListToString(op.subScript!))}"
+                        }
+                        continue
+                    }
                     let originalOp = MTMathAtomFactory.atom(forLatexSymbol: command!) as! MTLargeOperator
                     str += "\\\(command!) "
                     if originalOp.limits != op.limits {

@@ -3507,6 +3507,14 @@ final class MTMathListBuilderTests: XCTestCase {
         XCTAssertEqual(op?.subScript?.atoms.first?.nucleus, "x")
     }
 
+    func testOperatornameRoundTrip() throws {
+        // A name with no command of its own used to crash mathListToString on a force unwrap
+        for latex in ["\\operatorname{foo}(a,b)", "\\operatorname*{argmax}_{x}", "\\operatorname{Tr}^{2}"] {
+            let list = try XCTUnwrap(MTMathListBuilder.build(fromString: latex), latex)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(list), latex)
+        }
+    }
+
     func testEmptyInputs() {
         // Test 1: Completely empty string
         let result1 = MTMathListBuilder.build(fromString: "")
