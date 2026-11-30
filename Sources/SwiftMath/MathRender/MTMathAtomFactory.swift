@@ -26,6 +26,28 @@ public class MTMathAtomFactory {
         "iff" : "Longleftrightarrow",
         "AA" : "angstrom",
         "dots" : "ldots",
+        // Arrow names from HTML entities (texvc, KaTeX and MathLive accept them)
+        "larr" : "leftarrow",
+        "rarr" : "rightarrow",
+        "lrarr" : "leftrightarrow",
+        "harr" : "leftrightarrow",
+        "Larr" : "Leftarrow",
+        "lArr" : "Leftarrow",
+        "Rarr" : "Rightarrow",
+        "rArr" : "Rightarrow",
+        "Lrarr" : "Leftrightarrow",
+        "lrArr" : "Leftrightarrow",
+        "Harr" : "Leftrightarrow",
+        "hArr" : "Leftrightarrow",
+        // Other names MathLive writes for existing symbols
+        "owns" : "ni",
+        "thickapprox" : "approx",
+        "varpropto" : "propto",
+        "smallsetminus" : "setminus",
+        "hslash" : "hbar",
+        "biconditional" : "longleftrightarrow",
+        "intop" : "int",
+        "smallint" : "int",
     ]
     
     public static let delimiters = [
@@ -74,6 +96,10 @@ public class MTMathAtomFactory {
         "rvert" : "|",
         "lVert" : "\u{2016}",
         "rVert" : "\u{2016}",
+        "lbrack" : "[",
+        "rbrack" : "]",
+        "lt" : "\u{2329}",
+        "gt" : "\u{232A}",
     ]
     
     private static let delimValueLock = NSLock()
@@ -247,6 +273,12 @@ public class MTMathAtomFactory {
         "longmapsto" : MTMathAtom(type: .relation, value: "\u{27FC}"),
         "hookrightarrow" : MTMathAtom(type: .relation, value: "\u{21AA}"),
         "hookleftarrow" : MTMathAtom(type: .relation, value: "\u{21A9}"),
+        "rightleftharpoons" : MTMathAtom(type: .relation, value: "\u{21CC}"),
+        "leftrightarrows" : MTMathAtom(type: .relation, value: "\u{21C6}"),
+        "rightarrowtail" : MTMathAtom(type: .relation, value: "\u{21A3}"),
+        "twoheadrightarrow" : MTMathAtom(type: .relation, value: "\u{21A0}"),
+        "twoheadrightarrowtail" : MTMathAtom(type: .relation, value: "\u{2916}"),
+        "roundimplies" : MTMathAtom(type: .relation, value: "\u{2970}"),
 
 
         // Relations
@@ -291,6 +323,10 @@ public class MTMathAtomFactory {
         "impliedby" : MTMathAtom(type: .relation, value: "\u{27F8}"),
         "therefore" : MTMathAtom(type: .relation, value: "\u{2234}"),
         "because" : MTMathAtom(type: .relation, value: "\u{2235}"),
+        "Colon" : MTMathAtom(type: .relation, value: "\u{2237}"),
+        "coloneq" : MTMathAtom(type: .relation, value: "\u{2254}"),
+        "doteqdot" : MTMathAtom(type: .relation, value: "\u{2251}"),
+        "questeq" : MTMathAtom(type: .relation, value: "\u{225F}"),
 
         // Negated relations (amssymb)
         // Inequality negations
@@ -330,6 +366,8 @@ public class MTMathAtomFactory {
         "nshortparallel" : MTMathAtom(type: .relation, value: "\u{2226}"),
 
         // Set relation negations
+        "nsubset" : MTMathAtom(type: .relation, value: "\u{2284}"),
+        "nsupset" : MTMathAtom(type: .relation, value: "\u{2285}"),
         "nsubseteq" : MTMathAtom(type: .relation, value: "\u{2288}"),
         "nsupseteq" : MTMathAtom(type: .relation, value: "\u{2289}"),
         "subsetneq" : MTMathAtom(type: .relation, value: "\u{228A}"),
@@ -367,6 +405,7 @@ public class MTMathAtomFactory {
         "ddagger" : MTMathAtom(type: .binaryOperator, value: "\u{2021}"),
         "mp"    : MTMathAtom(type: .binaryOperator, value: "\u{2213}"),
         "setminus" : MTMathAtom(type: .binaryOperator, value: "\u{2216}"),
+        "bigcirc" : MTMathAtom(type: .binaryOperator, value: "\u{25EF}"),
         "ast"   : MTMathAtom(type: .binaryOperator, value: "\u{2217}"),
         "circ"  : MTMathAtom(type: .binaryOperator, value: "\u{2218}"),
         "bullet" : MTMathAtom(type: .binaryOperator, value: "\u{2219}"),
@@ -472,6 +511,12 @@ public class MTMathAtomFactory {
         "iiint" : MTMathAtomFactory.operatorWithName( "\u{222D}", limits: false),
         "iiiint" : MTMathAtomFactory.operatorWithName( "\u{2A0C}", limits: false),
         "oint" : MTMathAtomFactory.operatorWithName( "\u{222E}", limits: false),
+        "oiint" : MTMathAtomFactory.operatorWithName( "\u{222F}", limits: false),
+        "oiiint" : MTMathAtomFactory.operatorWithName( "\u{2230}", limits: false),
+        "intclockwise" : MTMathAtomFactory.operatorWithName( "\u{2231}", limits: false),
+        "intctrclockwise" : MTMathAtomFactory.operatorWithName( "\u{2A11}", limits: false),
+        "varointclockwise" : MTMathAtomFactory.operatorWithName( "\u{2232}", limits: false),
+        "ointctrclockwise" : MTMathAtomFactory.operatorWithName( "\u{2233}", limits: false),
         "bigwedge" : MTMathAtomFactory.operatorWithName( "\u{22C0}", limits: true),
         "bigvee" : MTMathAtomFactory.operatorWithName( "\u{22C1}", limits: true),
         "bigcap" : MTMathAtomFactory.operatorWithName( "\u{22C2}", limits: true),
@@ -524,6 +569,9 @@ public class MTMathAtomFactory {
         "ldots" : MTMathAtom(type: .ordinary, value: "\u{2026}"),
         "prime" : MTMathAtom(type: .ordinary, value: "\u{2032}"),
         "hbar" : MTMathAtom(type: .ordinary, value: "\u{210F}"),
+        "doubleprime" : MTMathAtom(type: .ordinary, value: "\u{2033}"),
+        "complement" : MTMathAtom(type: .ordinary, value: "\u{2201}"),
+        "surd" : MTMathAtom(type: .ordinary, value: "\u{221A}"),
         "lbar" : MTMathAtom(type: .ordinary, value: "\u{019B}"),  // NEW ƛ
         "Im" : MTMathAtom(type: .ordinary, value: "\u{2111}"),
         "ell" : MTMathAtom(type: .ordinary, value: "\u{2113}"),
@@ -561,6 +609,7 @@ public class MTMathAtomFactory {
         ">" : MTMathSpace(space: 4),
         ";" : MTMathSpace(space: 5),
         "!" : MTMathSpace(space: -3),
+        "enspace" : MTMathSpace(space: 9),  // enspace = 0.5em = 9mu
         "quad" : MTMathSpace(space: 18),  // quad = 1em = 18mu
         "qquad" : MTMathSpace(space: 36), // qquad = 2em
 

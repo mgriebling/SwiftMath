@@ -187,6 +187,7 @@ public struct MTMathListBuilder {
         3 : ",",
         4 : ">",
         5 : ";",
+        9 : "enspace",
         (-3) : "!",
         18 : "quad",
         36 : "qquad",
@@ -223,6 +224,41 @@ public struct MTMathListBuilder {
         "ge": "\u{2271}",
         "ni": "\u{220C}",       // ∌
         "mid": "\u{2224}",      // ∤
+    ]
+
+    /// Commands that stand for a single ASCII character. They are not symbols, because a symbol
+    /// with the same nucleus would also make the character itself serialize as the command
+    /// (`<` as `\lt`).
+    public static let characterCommands: [String: Character] = [
+        "lt": "<",
+        "gt": ">",
+        "lbrack": "[",
+        "rbrack": "]",
+        "slash": "/",
+    ]
+
+    /// Constants, differentials and capital Greek letters that MathLive writes as commands. Each is
+    /// the letter set upright, like `\mathrm{d}` (ISO 80000-2).
+    public static let uprightLetterCommands: [String: Character] = [
+        "differentialD": "d",
+        "capitalDifferentialD": "D",
+        "exponentialE": "e",
+        "imaginaryI": "i",
+        "imaginaryJ": "j",
+        // Capital Greek letters that look like Latin ones
+        "Alpha": "A",
+        "Beta": "B",
+        "Epsilon": "E",
+        "Zeta": "Z",
+        "Eta": "H",
+        "Iota": "I",
+        "Kappa": "K",
+        "Mu": "M",
+        "Nu": "N",
+        "Omicron": "O",
+        "Rho": "P",
+        "Tau": "T",
+        "Chi": "X",
     ]
 
     /// Delimiter sizing commands with their size multipliers (relative to font size).
@@ -508,6 +544,17 @@ public struct MTMathListBuilder {
                         if oneCharOnly {
                             return list
                         }
+                    }
+                    continue
+                }
+                if let letter = Self.uprightLetterCommands[command], let upright = MTMathAtomFactory.atom(forCharacter: letter) {
+                    // Upright, as \mathrm{d} would be, unless a font command around it already sets a style
+                    // (so \mathbf{\Alpha} stays bold).
+                    upright.fontStyle = currentFontStyle == .defaultStyle ? .roman : currentFontStyle
+                    list.add(upright)
+                    prevAtom = upright
+                    if oneCharOnly {
+                        return list
                     }
                     continue
                 }
@@ -804,6 +851,9 @@ public struct MTMathListBuilder {
     mutating func atomForCommand(_ command:String) -> MTMathAtom? {
         if let atom = MTMathAtomFactory.atom(forLatexSymbol: command) {
             return atom
+        }
+        if let character = Self.characterCommands[command] {
+            return MTMathAtomFactory.atom(forCharacter: character)
         }
         if let accent = MTMathAtomFactory.accent(withName: command) {
             // The command is an accent
