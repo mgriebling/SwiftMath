@@ -478,6 +478,9 @@ public struct MTMathListBuilder {
     public mutating func buildInternal(_ oneCharOnly: Bool, stopChar stop: Character?) -> MTMathList? {
         let list = MTMathList()
         assert(!(oneCharOnly && stop != nil), "Cannot set both oneCharOnly and stopChar.")
+        // A font switch such as \em lasts until the end of the group being built.
+        let groupFontStyle = currentFontStyle
+        defer { currentFontStyle = groupFontStyle }
         var prevAtom: MTMathAtom? = nil
         while self.hasCharacters {
             if error != nil { return nil } // If there is an error thus far then bail out.
@@ -558,12 +561,15 @@ public struct MTMathListBuilder {
                 if self.applyModifier(command, atom:prevAtom) {
                     continue
                 }
+                if self.applyFontSwitch(command) {
+                    continue
+                }
                 
                 if let fontStyle = MTMathAtomFactory.fontStyleWithName(command) {
                     let oldSpacesAllowed = spacesAllowed
-                    // Text commands (\text, \textrm, \textbf, \textit, \textsf, \texttt) typeset their
-                    // argument as text, which keeps spaces without escaping.
-                    spacesAllowed = command.hasPrefix("text")
+                    // Text commands (\text, \textrm, \textbf, \textit, \textsf, \texttt, \mbox, \emph) typeset
+                    // their argument as text, which keeps spaces without escaping.
+                    spacesAllowed = command.hasPrefix("text") || command == "mbox" || command == "emph"
                     let oldFontStyle = currentFontStyle
                     currentFontStyle = fontStyle
                     if let sublist = self.buildInternal(true) {
@@ -1473,6 +1479,66 @@ public struct MTMathListBuilder {
             return true
         }
         return false
+    }
+
+    /// The font command each argument of a font switch stands for (`{\fontshape{sc}Knuth}` is `\textsc{Knuth}`).
+    /// An argument that is not listed leaves the font style as it is.
+    static let fontSwitchArguments: [String: [String: String]] = [
+        "fontshape": ["n": "textup", "it": "textit", "sl": "textsl", "sc": "textsc"],
+        "fontseries": ["m": "textmd", "b": "textbf", "l": "textlf"],
+        "fontfamily": ["roman": "textrm", "cmr": "textrm", "sans-serif": "textsf", "cmss": "textsf",
+                       "monospace": "texttt", "cmtt": "texttt"],
+    ]
+
+    // Applies a font switch (\em, \fontshape{...}, \fontseries{...}, \fontfamily{...}) to the rest of
+    // the current group. Returns true if the command was a font switch.
+    mutating func applyFontSwitch(_ command:String) -> Bool {
+        var fontName: String? = nil
+        if command == "em" {
+            fontName = "emph"
+        } else if let arguments = Self.fontSwitchArguments[command] {
+            var argument = ""
+            if self.expectCharacter("{") {
+                // Read up to the matching closing brace; nested braces are part of the argument.
+                var depth = 1
+                while self.hasCharacters {
+                    let ch = self.getNextCharacter()
+                    if ch == "{" {
+                        depth += 1
+                    } else if ch == "}" {
+                        depth -= 1
+                        if depth == 0 { break }
+                    }
+                    argument.append(ch)
+                }
+                if depth > 0 {
+                    self.setError(.characterNotFound, message:"Missing }")
+                    return true
+                }
+            } else {
+                // Without braces the argument is a single token, as in TeX (`\fontshape n`).
+                let ch: Character? = self.hasCharacters ? self.getNextCharacter() : nil
+                if ch == nil || ch == "}" {
+                    self.setError(.characterNotFound, message:"Missing argument for \\\(command)")
+                    return true
+                }
+                argument = ch == "\\" ? self.readCommand() : String(ch!)
+            }
+            fontName = arguments[argument.trimmingCharacters(in: .whitespaces)]
+        } else {
+            return false
+        }
+        if let fontName = fontName, let fontStyle = MTMathAtomFactory.fontStyleWithName(fontName) {
+            currentFontStyle = fontStyle
+        }
+        // The space after the switch only separates it from the text, as in `{\em important text}`.
+        while self.hasCharacters {
+            if self.getNextCharacter() != " " {
+                self.unlookCharacter()
+                break
+            }
+        }
+        return true
     }
 
     mutating func setError(_ code:MTParseErrors, message:String) {

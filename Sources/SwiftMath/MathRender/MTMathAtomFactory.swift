@@ -730,6 +730,14 @@ public class MTMathAtomFactory {
         "bm": .boldItalic,
         "boldsymbol": .boldItalic,
         "text": .roman,
+        "mbox": .roman,
+        "emph": .italic,
+        "textup": .roman,
+        "textmd": .roman,
+        // SwiftMath has no light, slanted or small caps faces, so these keep their text in the nearest style.
+        "textlf": .roman,
+        "textsl": .italic,
+        "textsc": .roman,
         // Note: operatorname is handled specially in MTMathListBuilder to create proper operators
     ]
     
