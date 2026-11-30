@@ -70,6 +70,9 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
     case boxed
     /// Denotes size changes (\large, \small and the like) during rendering.
     case size
+    /// A choice of four math lists, one per style (\mathchoice). The list for the style in effect
+    /// where the atom is typeset takes its place.
+    case mathChoice
     
     // Atoms after this point are not part of TeX and do not have the usual structure.
     
@@ -115,6 +118,7 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
             case .colorBox:       return "Colorbox"
             case .boxed:          return "Boxed"
             case .size:           return "Size"
+            case .mathChoice:     return "Math Choice"
             case .table:          return "Table"
         }
     }
@@ -251,6 +255,8 @@ public class MTMathAtom: NSObject {
                 return MTBoxed(self as? MTBoxed)
             case .size:
                 return MTMathSize(self as? MTMathSize)
+            case .mathChoice:
+                return MTMathChoice(self as? MTMathChoice)
             case .table:
                 return MTMathTable(self as! MTMathTable)
             default:
@@ -937,6 +943,59 @@ public class MTBoxed: MTMathAtom {
         let newBoxed = super.finalized as! MTBoxed
         newBoxed.innerList = newBoxed.innerList?.finalized
         return newBoxed
+    }
+}
+
+// MARK: - MTMathChoice
+/** An atom representing `\mathchoice{D}{T}{S}{SS}`: four math lists, for display, text, script
+ and scriptscript style. As in TeX, the choice is made when the atom is typeset, by the style in
+ effect there, and the chosen list takes the place of the atom.
+ Note: The nucleus, subscript and superscript fields of the `MTMathAtom` do not apply. */
+public class MTMathChoice: MTMathAtom {
+    public var display: MTMathList?
+    public var text: MTMathList?
+    public var script: MTMathList?
+    public var scriptScript: MTMathList?
+
+    init(_ choice: MTMathChoice?) {
+        super.init(choice)
+        self.type = .mathChoice
+        self.display = MTMathList(choice?.display)
+        self.text = MTMathList(choice?.text)
+        self.script = MTMathList(choice?.script)
+        self.scriptScript = MTMathList(choice?.scriptScript)
+    }
+
+    override init() {
+        super.init()
+        self.type = .mathChoice
+    }
+
+    /// The list typeset in the given style
+    public func list(for style: MTLineStyle) -> MTMathList? {
+        switch style {
+        case .display: return display
+        case .text: return text
+        case .script: return script
+        case .scriptOfScript: return scriptScript
+        }
+    }
+
+    public override var description: String {
+        "\\mathchoice{\(display?.description ?? "")}{\(text?.description ?? "")}{\(script?.description ?? "")}{\(scriptScript?.description ?? "")}"
+    }
+
+    public override var string: String {
+        "\\mathchoice{\(display?.string ?? "")}{\(text?.string ?? "")}{\(script?.string ?? "")}{\(scriptScript?.string ?? "")}"
+    }
+
+    override public var finalized: MTMathAtom {
+        let newChoice = super.finalized as! MTMathChoice
+        newChoice.display = newChoice.display?.finalized
+        newChoice.text = newChoice.text?.finalized
+        newChoice.script = newChoice.script?.finalized
+        newChoice.scriptScript = newChoice.scriptScript?.finalized
+        return newChoice
     }
 }
 

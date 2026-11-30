@@ -37,6 +37,8 @@ class MTAtomTokenizer {
 
     /// Tokenize a list of atoms into breakable elements
     func tokenize(_ atoms: [MTMathAtom]) -> [MTBreakableElement] {
+        // \mathchoice atoms are replaced by their chosen lists as they are reached
+        var atoms = atoms
         var elements: [MTBreakableElement] = []
         var index = 0
         var currentStyle = self.style
@@ -48,6 +50,16 @@ class MTAtomTokenizer {
         while index < atoms.count {
             let atom = atoms[index]
             let prevAtom = index > 0 ? atoms[index - 1] : nil
+
+            // \mathchoice: as in TeX, the list for the style in effect here takes the place of the
+            // choice, so its atoms are spaced, broken and restyled (a \scriptstyle in it carries on
+            // after it) as if they had been written there
+            if let choice = atom as? MTMathChoice {
+                let chosen = MTMathList()
+                chosen.atoms = (choice.list(for: currentStyle)?.atoms ?? []).map { $0.copy() }
+                atoms.replaceSubrange(index...index, with: MTTypesetter.preprocessMathList(chosen))
+                continue
+            }
 
             // Check for style change atoms
             if atom.type == .style, let styleAtom = atom as? MTMathStyle {
