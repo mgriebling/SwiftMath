@@ -486,13 +486,19 @@ public class MTInner: MTMathAtom {
     /// delimiter sizing based on inner content. Used by \big, \Big, \bigg, \Bigg commands.
     public var delimiterHeight: CGFloat?
 
+    /// The TeX class of the whole atom for spacing, if not inner (`\mathbin{...}`, `\mathrel{...}` and
+    /// the like give a group without boundaries the class of their command)
+    public var atomClass: MTMathAtomType?
+
     init(_ inner:MTInner?) {
         super.init(inner)
         self.type = .inner
         self.innerList = MTMathList(inner?.innerList)
-        self.leftBoundary = MTMathAtom(inner?.leftBoundary)
-        self.rightBoundary = MTMathAtom(inner?.rightBoundary)
+        // A missing boundary stays missing (MTMathAtom(nil) is an empty atom, not nil)
+        self.leftBoundary = inner?.leftBoundary.map { MTMathAtom($0) }
+        self.rightBoundary = inner?.rightBoundary.map { MTMathAtom($0) }
         self.delimiterHeight = inner?.delimiterHeight
+        self.atomClass = inner?.atomClass
     }
     
     override init() {

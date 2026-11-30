@@ -252,6 +252,38 @@ public struct MTMathListBuilder {
         "Biggm": 2.2,
     ]
 
+    /// The TeX atom-class commands with the class each gives its argument for spacing
+    public static let atomClassCommands: [String: MTMathAtomType] = [
+        "mathord": .ordinary,
+        "mathop": .largeOperator,
+        "mathbin": .binaryOperator,
+        "mathrel": .relation,
+        "mathopen": .open,
+        "mathclose": .close,
+        "mathpunct": .punctuation,
+        "mathinner": .inner,
+    ]
+
+    /// Whether the atom is a plain symbol whose class can be changed by retyping it
+    static func isRetypable(_ atom: MTMathAtom) -> Bool {
+        Swift.type(of: atom) == MTMathAtom.self
+            && [.ordinary, .binaryOperator, .unaryOperator, .relation, .open, .close, .punctuation].contains(atom.type)
+    }
+
+    /// The LaTeX for a symbol whose own class is `symbolType`, given the class the atom has (\mathbin{|}
+    /// for a | that is a binary operator); a command that already has that class (\lvert) is used instead
+    static func classed(_ symbol: String, symbolType: MTMathAtomType?, for atom: MTMathAtom) -> String {
+        guard let symbolType, symbolType != atom.type, isRetypable(atom), atom.type != .unaryOperator,
+              let command = atomClassCommands.first(where: { $0.value == atom.type })?.key else {
+            return symbol
+        }
+        let sameClass = MTMathAtomFactory.supportedLatexSymbols.filter { $0.value.nucleus == atom.nucleus && $0.value.type == atom.type }
+        if let name = sameClass.keys.min(by: { ($0.count, $0) < ($1.count, $1) }) {
+            return "\\\(name) "
+        }
+        return "\\\(command){\(symbol.trimmingCharacters(in: .whitespaces))}"
+    }
+
     init(string: String) {
         self.error = nil
         self.string = string
@@ -657,6 +689,9 @@ public struct MTMathListBuilder {
                             } else {
                                 str += "\\right. "
                             }
+                        } else if let atomClass = inner.atomClass,
+                                  let command = Self.atomClassCommands.first(where: { $0.value == atomClass })?.key {
+                            str += "\\\(command){\(mathListToString(inner.innerList!))}"
                         } else {
                             str += "{\(mathListToString(inner.innerList!))}"
                         }
@@ -730,7 +765,7 @@ public struct MTMathListBuilder {
                     let op = atom as! MTLargeOperator
                     let command = MTMathAtomFactory.latexSymbolName(for: atom)
                     guard command != nil else {
-                        // A name with no command of its own (\operatorname{foo})
+                        // A name with no command of its own (\operatorname, \mathop{\mathrm{argmax}})
                         str += "\\operatorname\(op.limits ? "*" : ""){\(op.nucleus)}"
                         if op.superScript != nil {
                             str += "^{\(mathListToString(op.superScript!))}"
@@ -767,16 +802,21 @@ public struct MTMathListBuilder {
                     str += "{}"
                 } else if atom.nucleus == "\u{2236}" {
                     // math colon
-                    str += ":"
+                    str += Self.classed(":", symbolType: .relation, for: atom)
                 } else if atom.nucleus == "\u{2212}" {
                     // math minus
-                    str += "-"
+                    str += Self.classed("-", symbolType: .binaryOperator, for: atom)
                 } else {
+                    let symbol: String
+                    let symbolType: MTMathAtomType?
                     if let command = MTMathAtomFactory.latexSymbolName(for: atom) {
-                        str += "\\\(command) "
+                        symbol = "\\\(command) "
+                        symbolType = MTMathAtomFactory.atom(forLatexSymbol: command)?.type
                     } else {
-                        str += "\(atom.nucleus)"
+                        symbol = "\(atom.nucleus)"
+                        symbolType = atom.nucleus.count == 1 ? MTMathAtomFactory.atom(forCharacter: atom.nucleus.first!)?.type : nil
                     }
+                    str += Self.classed(symbol, symbolType: symbolType, for: atom)
                 }
                 
                 // \overset, \underset and the extensible arrows wrote their scripts as arguments
@@ -951,6 +991,35 @@ public struct MTMathListBuilder {
             }
 
             return MTLargeOperator(value: operatorName, limits: hasLimits)
+        } else if let atomClass = Self.atomClassCommands[command] {
+            // \mathbin{x}, \mathrel{x} and the like space their argument as an atom of that class:
+            // one plain symbol takes the class itself, anything else becomes a group of that class
+            guard let content = self.buildInternal(true) else { return nil }
+            if atomClass == .largeOperator {
+                if content.atoms.count == 1, let op = content.atoms.first as? MTLargeOperator {
+                    return op
+                }
+                // Spaces in the name (\mathop{\mathrm{arg\,max}}) are dropped, as \operatorname drops them
+                let letters = content.atoms.filter { $0.type != .space }
+                let isName = !letters.isEmpty && letters.allSatisfy {
+                    (Self.isRetypable($0) || ($0.type == .variable || $0.type == .number) && Swift.type(of: $0) == MTMathAtom.self)
+                        && $0.superScript == nil && $0.subScript == nil
+                        && ($0.fontStyle == currentFontStyle || $0.fontStyle == .roman)
+                }
+                if isName {
+                    // \mathop{\mathrm{argmax}} is an operator name with limits, like \operatorname*
+                    // (a name in another style, such as \mathbf, stays a group to keep its style)
+                    return MTLargeOperator(value: letters.map { $0.nucleus }.joined(), limits: true)
+                }
+            } else if atomClass != .inner, content.atoms.count == 1, let only = content.atoms.first,
+                      Self.isRetypable(only), only.fontStyle == currentFontStyle {
+                only.type = atomClass
+                return only
+            }
+            let group = MTInner()
+            group.innerList = content
+            group.atomClass = atomClass
+            return group
         } else if command == "sqrt" {
             // A sqrt command with one argument
             let rad = MTRadical()
