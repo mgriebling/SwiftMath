@@ -548,8 +548,9 @@ public struct MTMathListBuilder {
                     continue
                 }
                 if let letter = Self.uprightLetterCommands[command], let upright = MTMathAtomFactory.atom(forCharacter: letter) {
-                    // Set upright whatever the current style is, as \mathrm{d} would be.
-                    upright.fontStyle = .roman
+                    // Upright, as \mathrm{d} would be, unless a font command around it already sets a style
+                    // (so \mathbf{\Alpha} stays bold).
+                    upright.fontStyle = currentFontStyle == .defaultStyle ? .roman : currentFontStyle
                     list.add(upright)
                     prevAtom = upright
                     if oneCharOnly {

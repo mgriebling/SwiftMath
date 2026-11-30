@@ -98,6 +98,8 @@ public class MTMathAtomFactory {
         "rVert" : "\u{2016}",
         "lbrack" : "[",
         "rbrack" : "]",
+        "lt" : "\u{2329}",
+        "gt" : "\u{232A}",
     ]
     
     private static let delimValueLock = NSLock()

@@ -25,6 +25,18 @@ final class MathLiveCommandsTests: XCTestCase {
         XCTAssertEqual(inner.rightBoundary?.nucleus, "]")
     }
 
+    func testLessAndGreaterThanAsDelimiters() throws {
+        let inner = try XCTUnwrap(try build("\\left\\lt x \\right\\gt").atoms.first as? MTInner)
+        XCTAssertEqual(inner.leftBoundary?.nucleus, "\u{2329}")
+        XCTAssertEqual(inner.rightBoundary?.nucleus, "\u{232A}")
+    }
+
+    func testUprightLettersKeepAnExplicitFontStyle() throws {
+        let atom = try XCTUnwrap(try build("\\mathbf{\\Alpha}").atoms.first)
+        XCTAssertEqual(atom.nucleus, "A")
+        XCTAssertEqual(atom.fontStyle, .bold)
+    }
+
     func testLessAndGreaterThan() throws {
         for (latex, nucleus) in [("a\\lt b", "<"), ("a\\gt b", ">")] {
             let atoms = try build(latex).atoms
