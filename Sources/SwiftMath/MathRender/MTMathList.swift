@@ -537,11 +537,14 @@ public enum MTOverUnderDecoration: Equatable {
     case nothing
     /// An extensible arrow as wide as its labels, over an empty list (`\xrightarrow[below]{above}` and the like)
     case arrow(MTExtensibleArrow)
-    /// An extensible arrow as wide as the list (`\underrightarrow`, `\underleftarrow`, `\underleftrightarrow`)
+    /// An extensible arrow as wide as the list (`\underrightarrow`, `\underleftarrow`, `\underleftrightarrow`).
+    /// The script on that side is set beyond it like a limit, as MathLive does for these commands.
     case stretchedArrow(MTExtensibleArrow)
-    /// A horizontal line with a tick at each end, as wide as the list (`\overlinesegment`, `\underlinesegment`)
+    /// A horizontal line with a tick at each end, as wide as the list (`\overlinesegment`, `\underlinesegment`);
+    /// the script on that side is set beyond it like a limit
     case segment
-    /// A horizontal arc, a curly brace without the point, as wide as the list (`\overgroup`, `\undergroup`)
+    /// A horizontal arc, a curly brace without the point, as wide as the list (`\overgroup`, `\undergroup`);
+    /// the script on that side is set beyond it like a limit
     case group
 
     /// The scripts are part of the construct (labels, set above and below) rather than scripts beside it

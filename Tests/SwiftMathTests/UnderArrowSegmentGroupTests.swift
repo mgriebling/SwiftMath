@@ -52,6 +52,28 @@ final class UnderArrowSegmentGroupTests: XCTestCase {
         }
     }
 
+    func testArrowsWithoutAnUnderCommandAreWrittenAsAStack() throws {
+        // Only three arrows have an \under command; another one set through the API keeps its kind
+        let under = MTUnderLine()
+        under.decoration = .stretchedArrow(.doubleRight)
+        under.innerList = try build("AB")
+        let list = MTMathList()
+        list.add(under)
+        XCTAssertEqual(MTMathListBuilder.mathListToString(list), "\\underset{\\xRightarrow{}}{AB}")
+        XCTAssertNotNil(try build(MTMathListBuilder.mathListToString(list)))
+    }
+
+    func testOverArrowIsWrittenAsTheAccent() throws {
+        // An MTOverLine with a stretched arrow is not made by the parser; it is written as the accent
+        let over = MTOverLine()
+        over.decoration = .stretchedArrow(.left)
+        over.innerList = try build("AB")
+        let list = MTMathList()
+        list.add(over)
+        XCTAssertEqual(MTMathListBuilder.mathListToString(list), "\\overleftarrow{AB}")
+        XCTAssertTrue(try build("\\overleftarrow{AB}").atoms.first is MTAccent)
+    }
+
     func testScriptsRoundTrip() throws {
         for latex in ["\\underrightarrow{AB}_{n}", "\\overgroup{AB}^{2}", "\\underlinesegment{PQ}_{1}"] {
             XCTAssertEqual(MTMathListBuilder.mathListToString(try build(latex)), latex)
@@ -86,6 +108,7 @@ final class UnderArrowSegmentGroupTests: XCTestCase {
     }
 
     func testUnderArrowSubscriptIsSetBelowTheArrow() throws {
+        // MathLive sets the scripts of these commands over and under them (supsubPlacement 'over-under')
         let display = try XCTUnwrap(try line("\\underrightarrow{ABCDEF}_{n}").subDisplays.first as? MTLargeOpLimitsDisplay)
         let arrow = try XCTUnwrap(display.nucleus as? MTStretchedGlyphDisplay)
         let label = try XCTUnwrap(display.lowerLimit)

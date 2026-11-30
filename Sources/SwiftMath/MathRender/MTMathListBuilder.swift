@@ -710,8 +710,8 @@ public struct MTMathListBuilder {
                         case .line: str += "\\overline{\(inner)}"
                         case .brace: str += "\\overbrace{\(inner)}"
                         case .stretchedArrow(let arrow):
-                            let command = Self.underArrowCommands.first { $0.value == arrow }?.key ?? "underrightarrow"
-                            str += "\\over\(command.dropFirst("under".count)){\(inner)}"
+                            // Not made by the parser: \overrightarrow and the like parse back as an MTAccent
+                            str += Self.stretchedArrowToString(arrow, inner: inner, over: true)
                         case .segment: str += "\\overlinesegment{\(inner)}"
                         case .group: str += "\\overgroup{\(inner)}"
                         case .nothing: str += "\\overset{\(mathListToString(overline.superScript ?? MTMathList()))}{\(inner)}"
@@ -728,8 +728,7 @@ public struct MTMathListBuilder {
                         case .line, .arrow: str += "\\underline{\(inner)}"
                         case .brace: str += "\\underbrace{\(inner)}"
                         case .stretchedArrow(let arrow):
-                            let command = Self.underArrowCommands.first { $0.value == arrow }?.key ?? "underrightarrow"
-                            str += "\\\(command){\(inner)}"
+                            str += Self.stretchedArrowToString(arrow, inner: inner, over: false)
                         case .segment: str += "\\underlinesegment{\(inner)}"
                         case .group: str += "\\undergroup{\(inner)}"
                         case .nothing: str += "\\underset{\(mathListToString(underline.subScript ?? MTMathList()))}{\(inner)}"
@@ -804,6 +803,15 @@ public struct MTMathListBuilder {
         return str
     }
     
+    /// `\underrightarrow{inner}` and the like; an arrow with no such command (`.doubleRight`, set through the
+    /// API) is written as the extensible arrow stacked over or under the list, which keeps its kind
+    static func stretchedArrowToString(_ arrow: MTExtensibleArrow, inner: String, over: Bool) -> String {
+        if let command = Self.underArrowCommands.first(where: { $0.value == arrow })?.key {
+            return over ? "\\over\(command.dropFirst("under".count)){\(inner)}" : "\\\(command){\(inner)}"
+        }
+        return "\\\(over ? "overset" : "underset"){\\\(arrow.rawValue){}}{\(inner)}"
+    }
+
     public static func delimToString(delim: MTMathAtom) -> String {
         if let command = MTMathAtomFactory.getDelimiterName(of: delim) {
             let singleChars = [ "(", ")", "[", "]", "<", ">", "|", ".", "/"]
