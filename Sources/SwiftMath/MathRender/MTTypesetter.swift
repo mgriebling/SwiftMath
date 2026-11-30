@@ -83,6 +83,9 @@ func getInterElementSpaceArrayIndexForType(_ type:MTMathAtomType, row:Bool) -> I
         // Decorative types (accent, underline, overline, boxed) are treated as ordinary
         case .accent, .underline, .overline, .boxed:
             return 0
+        // A math choice is replaced by its chosen list before it is spaced
+        case .mathChoice:
+            return 0
         // Special types that don't typically participate in spacing are treated as ordinary
         case .boundary, .space, .style, .size:
             return 0

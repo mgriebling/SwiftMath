@@ -879,6 +879,11 @@ public struct MTMathListBuilder {
                     if let boxed = atom as? MTBoxed {
                         str += "\\boxed{\(mathListToString(boxed.innerList ?? MTMathList()))}"
                     }
+                } else if atom.type == .mathChoice {
+                    if let choice = atom as? MTMathChoice {
+                        let lists = [choice.display, choice.text, choice.script, choice.scriptScript]
+                        str += "\\mathchoice" + lists.map { "{\(mathListToString($0 ?? MTMathList()))}" }.joined()
+                    }
                 } else if atom.type == .accent {
                     if let accent = atom as? MTAccent {
                         str += "\\\(MTMathAtomFactory.accentName(accent)!){\(mathListToString(accent.innerList!))}"
@@ -1287,6 +1292,25 @@ public struct MTMathListBuilder {
             let boxed = MTBoxed()
             boxed.innerList = self.buildInternal(true)
             return boxed
+        } else if command == "mathchoice" {
+            // \mathchoice has 4 braced arguments: the lists for display, text, script and scriptscript
+            // style. The typesetter picks one by the style in effect where the atom is typeset.
+            var lists = [MTMathList]()
+            for _ in 0..<4 {
+                if !self.expectCharacter("{") {
+                    self.setError(.characterNotFound, message: "Missing { for \\mathchoice")
+                    return nil
+                }
+                let list = self.buildInternal(false, stopChar: "}")
+                if error != nil { return nil }
+                lists.append(list ?? MTMathList())
+            }
+            let choice = MTMathChoice()
+            choice.display = lists[0]
+            choice.text = lists[1]
+            choice.script = lists[2]
+            choice.scriptScript = lists[3]
+            return choice
         } else if command == "substack" {
             // \substack reads ONE braced argument containing rows separated by \\
             // Similar to how \frac reads {numerator}{denominator}
