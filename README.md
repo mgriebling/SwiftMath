@@ -473,6 +473,7 @@ This is a list of formula types that the library currently supports:
 * Equation alignment
 * Change bold, roman, caligraphic and other font styles (`\bf`, `\text`, etc.)
 * Style commands (`\displaystyle`, `\textstyle`)
+* Size commands (`\tiny`, `\scriptsize`, `\footnotesize`, `\small`, `\normalsize`, `\large`, `\Large`, `\LARGE`, `\huge`, `\Huge`)
 * Custom operators (`\operatorname`, `\operatorname*`)
 * Dirac notation (`\bra`, `\ket`, `\braket`)
 * Most commonly used math symbols

@@ -68,6 +68,8 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
     case colorBox
     /// A math list with a frame around it (\boxed). Does not exist in TeX.
     case boxed
+    /// Denotes size changes (\large, \small and the like) during rendering.
+    case size
     
     // Atoms after this point are not part of TeX and do not have the usual structure.
     
@@ -112,6 +114,7 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
             case .textcolor:      return "TextColor"
             case .colorBox:       return "Colorbox"
             case .boxed:          return "Boxed"
+            case .size:           return "Size"
             case .table:          return "Table"
         }
     }
@@ -246,6 +249,8 @@ public class MTMathAtom: NSObject {
                 return MTMathColorbox(self as? MTMathColorbox)
             case .boxed:
                 return MTBoxed(self as? MTBoxed)
+            case .size:
+                return MTMathSize(self as? MTMathSize)
             case .table:
                 return MTMathTable(self as! MTMathTable)
             default:
@@ -768,6 +773,34 @@ public class MTMathStyle: MTMathAtom {
     }
 }
 
+// MARK: - MTMathSize
+/** An atom representing a size change (\tiny ... \Huge), which applies to the rest of the list.
+ Note: None of the usual fields of the `MTMathAtom` apply even though this
+ class inherits from `MTMathAtom`. i.e. it is meaningless to have a value
+ in the nucleus, subscript or superscript fields. */
+public class MTMathSize: MTMathAtom {
+    /// The font size relative to `\normalsize`, e.g. 1.2 for `\large`.
+    public var size: CGFloat = 1
+    /// The factor the typesetter scales the font of the list by. It is `size` divided by the size the list
+    /// itself has: `MTMathListBuilder` sets it, so `\small` in the numerator of `\Large\frac` is 0.9 of
+    /// `\normalsize`, not 0.9 of `\Large`. An atom made directly scales its list by `size`.
+    public var scale: CGFloat = 1
+
+    init(_ size:MTMathSize?) {
+        super.init(size)
+        self.type = .size
+        self.size = size!.size
+        self.scale = size!.scale
+    }
+
+    init(size:CGFloat) {
+        super.init()
+        self.type = .size
+        self.size = size
+        self.scale = size
+    }
+}
+
 // MARK: - MTMathColor
 /** An atom representing an color element.
  Note: None of the usual fields of the `MTMathAtom` apply even though this
@@ -1099,7 +1132,7 @@ public class MTMathList : NSObject {
             }
             finalizedList.add(newNode)
             lastAdded = newNode
-            if newNode.type != .style && newNode.type != .space {
+            if newNode.type != .style && newNode.type != .size && newNode.type != .space {
                 prevNode = newNode
             }
         }
