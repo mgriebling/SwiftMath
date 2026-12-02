@@ -898,6 +898,10 @@ public struct MTMathListBuilder {
                         let lists = [choice.display, choice.text, choice.script, choice.scriptScript]
                         str += "\\mathchoice" + lists.map { "{\(mathListToString($0 ?? MTMathList()))}" }.joined()
                     }
+                } else if atom.type == .enclose {
+                    if let enclose = atom as? MTEnclose {
+                        str += enclose.latex(withBody: mathListToString(enclose.innerList ?? MTMathList()))
+                    }
                 } else if atom.type == .accent {
                     if let accent = atom as? MTAccent {
                         str += "\\\(MTMathAtomFactory.accentName(accent)!){\(mathListToString(accent.innerList!))}"
@@ -1336,6 +1340,29 @@ public struct MTMathListBuilder {
             choice.script = lists[2]
             choice.scriptScript = lists[3]
             return choice
+        } else if let encloseCommand = MTEncloseCommand(rawValue: command) {
+            // \cancel{body}, \bcancel{body}, \xcancel{body}, \enclose{notation}[style]{body} and \bbox[options]{body}
+            let enclose = MTEnclose()
+            enclose.command = encloseCommand
+            switch encloseCommand {
+            case .cancel: enclose.notation = .upDiagonalStrike
+            case .bcancel: enclose.notation = .downDiagonalStrike
+            case .xcancel: enclose.notation = [.upDiagonalStrike, .downDiagonalStrike]
+            case .enclose:
+                guard let names = self.readArgumentString() else { return nil }
+                enclose.notation = MTEncloseNotation(names: names)
+                if let style = self.readOptionalArgumentString() {
+                    guard self.applyEncloseStyle(style, to: enclose) else { return nil }
+                }
+            case .bbox:
+                if let options = self.readOptionalArgumentString() {
+                    guard self.applyBBoxOptions(options, to: enclose) else { return nil }
+                }
+            }
+            if self.error != nil { return nil }
+            guard let innerList = self.buildRequiredArgument(of: command) else { return nil }
+            enclose.innerList = innerList
+            return enclose
         } else if command == "substack" {
             // \substack reads ONE braced argument containing rows separated by \\
             // Similar to how \frac reads {numerator}{denominator}
@@ -1615,6 +1642,153 @@ public struct MTMathListBuilder {
             return nil;
         }
         return mutable;
+    }
+
+    /// Reads a braced argument as it is written, such as the notations of `\enclose`
+    mutating func readArgumentString() -> String? {
+        if !self.expectCharacter("{") {
+            self.setError(.characterNotFound, message:"Missing {")
+            return nil
+        }
+        var depth = 0
+        var argument = ""
+        while self.hasCharacters {
+            let ch = self.getNextCharacter()
+            if ch == "}" {
+                if depth == 0 { return argument }
+                depth -= 1
+            } else if ch == "{" {
+                depth += 1
+            }
+            argument.append(ch)
+        }
+        self.setError(.characterNotFound, message:"Missing }")
+        return nil
+    }
+
+    /// Reads an optional argument in square brackets as it is written, or returns nil if there is none
+    mutating func readOptionalArgumentString() -> String? {
+        skipSpaces()
+        guard hasCharacters && string[currentCharIndex] == "[" else { return nil }
+        _ = getNextCharacter() // consume '['
+        var argument = ""
+        while self.hasCharacters {
+            let ch = self.getNextCharacter()
+            if ch == "]" { return argument }
+            argument.append(ch)
+        }
+        self.setError(.characterNotFound, message:"Missing ]")
+        return nil
+    }
+
+    /// Splits options at the commas that are not inside parentheses or double quotes,
+    /// so that `rgb(1, 0, 0)` or `shadow="1px 1px"` stays one option
+    static func splitOptions(_ options: String) -> [String] {
+        var result = [String]()
+        var depth = 0
+        var inQuote = false
+        var current = ""
+        for ch in options {
+            if ch == "\"" { inQuote.toggle() }
+            else if !inQuote && ch == "(" { depth += 1 }
+            else if !inQuote && ch == ")" { depth = max(0, depth - 1) }
+            if ch == "," && depth == 0 && !inQuote {
+                result.append(current)
+                current = ""
+            } else {
+                current.append(ch)
+            }
+        }
+        result.append(current)
+        return result.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Reads a CSS border such as `2px dashed #ff0000`: a width, a line style and a color, each optional
+    static func applyBorder(_ border: String, to enclose: MTEnclose) {
+        for part in border.split(separator: " ") {
+            let token = String(part)
+            if let width = MTDimension(string: token) {
+                enclose.lineWidth = width
+            } else if let style = MTEncloseLineStyle(rawValue: token.lowercased()) {
+                enclose.lineStyle = style
+            } else if token.lowercased() != "currentcolor" {
+                enclose.colorString = token
+            }
+        }
+    }
+
+    /// The style of `\enclose`, as MathLive reads it: `mathbackground="..."`, `mathcolor="..."`,
+    /// `padding="..."` and a border such as `2px solid #ff0000`. A shadow is not drawn, and other
+    /// names are ignored, as MathLive ignores them. Returns false, with an error, if the padding is not a dimension.
+    mutating func applyEncloseStyle(_ style: String, to enclose: MTEnclose) -> Bool {
+        for option in Self.splitOptions(style) {
+            let parts = option.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2 else {
+                Self.applyBorder(option, to: enclose)
+                continue
+            }
+            let name = parts[0].trimmingCharacters(in: .whitespaces).lowercased()
+            let value = parts[1].trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"'")))
+            if name == "mathbackground" {
+                enclose.backgroundColorString = value
+            } else if name == "mathcolor" {
+                enclose.colorString = value
+            } else if name == "padding" {
+                guard let padding = self.dimension(fromString: value) else { return false }
+                enclose.padding = padding
+            }
+        }
+        return true
+    }
+
+    /// The options of `\bbox`, as MathJax reads them: a padding (also as `padding: ...`), `border: ...`
+    /// and a background color. Returns false, with an error, for another `name: value` option.
+    mutating func applyBBoxOptions(_ options: String, to enclose: MTEnclose) -> Bool {
+        for option in Self.splitOptions(options) {
+            let parts = option.split(separator: ":", maxSplits: 1)
+            if let padding = MTDimension(string: option) {
+                enclose.padding = padding
+            } else if parts.count == 1 {
+                enclose.backgroundColorString = option
+            } else {
+                let name = parts[0].trimmingCharacters(in: .whitespaces).lowercased()
+                let value = parts[1].trimmingCharacters(in: .whitespaces)
+                if name == "border" {
+                    enclose.notation.insert(.box)
+                    Self.applyBorder(value, to: enclose)
+                } else if name == "padding" {
+                    guard let padding = self.dimension(fromString: value) else { return false }
+                    enclose.padding = padding
+                } else {
+                    self.setError(.invalidCommand, message: "Unsupported \\bbox option \(option)")
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    /// The dimension in `text`, or nil with an error if it is not one
+    mutating func dimension(fromString text: String) -> MTDimension? {
+        if let dimension = MTDimension(string: text) {
+            return dimension
+        }
+        self.setError(.invalidCommand, message: "Invalid dimension \(text)")
+        return nil
+    }
+
+    /// Reads the argument of `command`, which must be there: at the end of the input it is an error
+    /// rather than an empty list
+    mutating func buildRequiredArgument(of command: String) -> MTMathList? {
+        var index = currentCharIndex
+        while index < string.endIndex && string[index].isWhitespace {
+            index = string.index(after: index)
+        }
+        guard index < string.endIndex && string[index] != "}" else {
+            self.setError(.characterNotFound, message: "Missing argument for \\\(command)")
+            return nil
+        }
+        return self.buildInternal(true)
     }
 
     mutating func skipSpaces() {
