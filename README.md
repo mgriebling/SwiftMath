@@ -466,6 +466,7 @@ This is a list of formula types that the library currently supports:
 * Horizontal braces with labels (`\underbrace{...}_{...}`, `\overbrace{...}^{...}`)
 * Boxed formulas (`\boxed`)
 * Cancellations and enclosures (`\cancel`, `\bcancel`, `\xcancel`, `\enclose{notation}[style]{...}`, `\bbox[options]{...}`)
+* Rules and raised boxes (`\rule[raise]{width}{height}`, `\raisebox`, `\raise`, `\lower`)
 * Math accents (including `\hat`, `\tilde`, `\bar`, `\vec`, `\dot`, `\ddot`, etc.)
 * Vector arrows (`\vec`, `\overrightarrow`, `\overleftarrow`, `\overleftrightarrow` with automatic stretching)
 * Stretched arrows, line segments and arcs over or under an expression (`\underrightarrow`, `\underleftarrow`, `\underleftrightarrow`, `\overlinesegment`, `\underlinesegment`, `\overgroup`, `\undergroup`)

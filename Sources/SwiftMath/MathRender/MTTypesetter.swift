@@ -80,8 +80,8 @@ func getInterElementSpaceArrayIndexForType(_ type:MTMathAtomType, row:Bool) -> I
         // Numbers, variables, and unary operators are treated as ordinary
         case .number, .variable, .unaryOperator:
             return 0
-        // Decorative types (accent, underline, overline, boxed, enclose) are treated as ordinary
-        case .accent, .underline, .overline, .boxed, .enclose:
+        // Decorative types (accent, underline, overline, boxed, enclose, rule, raiseBox) are treated as ordinary
+        case .accent, .underline, .overline, .boxed, .enclose, .rule, .raiseBox:
             return 0
         // A math choice is replaced by its chosen list before it is spaced
         case .mathChoice:
@@ -1417,6 +1417,39 @@ class MTTypesetter {
         display.fillColor = enclose.backgroundColorString.flatMap { MTColor(fromHexString: $0) }
         display.lineStyle = enclose.lineStyle
         display.cornerRadius = fontSize * 0.25
+        display.position = currentPosition
+        return display
+    }
+
+    // MARK: - Rule and raised boxes
+
+    func makeRule(_ rule: MTRule) -> MTDisplay? {
+        // The dimensions are taken in the font, which is the size of the current style: a rule in a script is smaller
+        guard let font, let mathTable = font.mathTable else { return nil }
+        let fontSize = font.fontSize
+        let xHeight = mathTable.accentBaseHeight
+        let display = MTRuleDisplay(width: rule.width.length(fontSize: fontSize, xHeight: xHeight),
+                                    height: rule.height.length(fontSize: fontSize, xHeight: xHeight),
+                                    raise: rule.raise?.length(fontSize: fontSize, xHeight: xHeight) ?? 0,
+                                    range: rule.indexRange)
+        display.position = currentPosition
+        return display
+    }
+
+    func makeRaiseBox(_ box: MTRaiseBox) -> MTDisplay? {
+        // The list in the current style, moved up or down; nothing is added around it
+        guard let font, let mathTable = font.mathTable,
+              let inner = MTTypesetter.createLineForMathList(box.innerList ?? MTMathList(), font: font, style: style, cramped: cramped) else { return nil }
+        let display = MTBoxDisplay(withInner: inner, padding: 0, ruleThickness: 0, notation: [], range: box.indexRange)
+        let xHeight = mathTable.accentBaseHeight
+        display.shiftUp = box.shiftUp.length(fontSize: font.fontSize, xHeight: xHeight)
+        // \raisebox[height][depth] gives the box the size it is told, whatever it holds
+        if let height = box.height {
+            display.ascent = height.length(fontSize: font.fontSize, xHeight: xHeight)
+        }
+        if let depth = box.depth {
+            display.descent = depth.length(fontSize: font.fontSize, xHeight: xHeight)
+        }
         display.position = currentPosition
         return display
     }

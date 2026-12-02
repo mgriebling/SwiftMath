@@ -75,6 +75,10 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
     case mathChoice
     /// A math list with lines over or around it (\cancel, \enclose, \bbox). Does not exist in TeX.
     case enclose
+    /// A filled rectangle (\rule).
+    case rule
+    /// A math list moved up or down (\raisebox, \raise, \lower).
+    case raiseBox
     
     // Atoms after this point are not part of TeX and do not have the usual structure.
     
@@ -122,6 +126,8 @@ public enum MTMathAtomType: Int, CustomStringConvertible, Comparable {
             case .size:           return "Size"
             case .mathChoice:     return "Math Choice"
             case .enclose:        return "Enclose"
+            case .rule:           return "Rule"
+            case .raiseBox:       return "RaiseBox"
             case .table:          return "Table"
         }
     }
@@ -262,6 +268,10 @@ public class MTMathAtom: NSObject {
                 return MTMathChoice(self as? MTMathChoice)
             case .enclose:
                 return MTEnclose(self as? MTEnclose)
+            case .rule:
+                return MTRule(self as? MTRule)
+            case .raiseBox:
+                return MTRaiseBox(self as? MTRaiseBox)
             case .table:
                 return MTMathTable(self as! MTMathTable)
             default:
@@ -1212,6 +1222,98 @@ public class MTEnclose: MTMathAtom {
         let newEnclose = super.finalized as! MTEnclose
         newEnclose.innerList = newEnclose.innerList?.finalized
         return newEnclose
+    }
+}
+
+// MARK: - MTRule
+/** An atom representing a filled rectangle (`\rule[raise]{width}{height}`), drawn in the text color
+ from `raise` above the baseline. */
+public class MTRule: MTMathAtom {
+    public var width = MTDimension(0, .pt)
+    public var height = MTDimension(0, .pt)
+    /// Distance from the baseline to the bottom of the rectangle; nil for none
+    public var raise: MTDimension?
+
+    init(_ rule: MTRule?) {
+        super.init(rule)
+        self.type = .rule
+        self.width = rule?.width ?? MTDimension(0, .pt)
+        self.height = rule?.height ?? MTDimension(0, .pt)
+        self.raise = rule?.raise
+    }
+
+    override init() {
+        super.init()
+        self.type = .rule
+    }
+
+    /// Scripts are set after the rule, as for an ordinary atom
+    override func isScriptAllowed() -> Bool { true }
+
+    public override var string: String {
+        "\\rule" + (raise.map { "[\($0.string)]" } ?? "") + "{\(width.string)}{\(height.string)}"
+    }
+}
+
+// MARK: - MTRaiseBox
+
+/** The command an `MTRaiseBox` was written with. */
+public enum MTRaiseBoxCommand: String {
+    /// `\raisebox{distance}{text}`, LaTeX's, whose argument is text
+    case raisebox
+    /// `\raise{distance}{body}` as MathLive writes it, or TeX's `\raise<distance>\hbox{text}`
+    case raise
+    /// `\lower{distance}{body}` as MathLive writes it, or TeX's `\lower<distance>\hbox{text}`
+    case lower
+}
+
+/** An atom representing a math list moved up (`\raisebox`, `\raise`) or down (`\lower`) by a distance. */
+public class MTRaiseBox: MTMathAtom {
+    public var command = MTRaiseBoxCommand.raisebox
+    /// The distance as written: up for `\raisebox` and `\raise`, down for `\lower`
+    public var distance = MTDimension(0, .pt)
+    /// The height and depth the box is given (`\raisebox{distance}[height][depth]{text}`); nil for its own
+    public var height: MTDimension?
+    public var depth: MTDimension?
+    public var innerList: MTMathList?
+
+    init(_ box: MTRaiseBox?) {
+        super.init(box)
+        self.type = .raiseBox
+        self.command = box?.command ?? .raisebox
+        self.distance = box?.distance ?? MTDimension(0, .pt)
+        self.height = box?.height
+        self.depth = box?.depth
+        self.innerList = MTMathList(box?.innerList)
+    }
+
+    override init() {
+        super.init()
+        self.type = .raiseBox
+    }
+
+    /// Scripts are set after the box, as for an ordinary atom
+    override func isScriptAllowed() -> Bool { true }
+
+    /// How far the list is moved up; negative for down
+    var shiftUp: MTDimension {
+        command == .lower ? MTDimension(-distance.value, distance.unit) : distance
+    }
+
+    /// The LaTeX for this atom around `body`, the LaTeX of its list
+    func latex(withBody body: String) -> String {
+        "\\\(command.rawValue){\(distance.string)}" + (height.map { "[\($0.string)]" } ?? "")
+            + (depth.map { "[\($0.string)]" } ?? "") + "{\(body)}"
+    }
+
+    public override var string: String {
+        latex(withBody: self.innerList?.string ?? "")
+    }
+
+    override public var finalized: MTMathAtom {
+        let newBox = super.finalized as! MTRaiseBox
+        newBox.innerList = newBox.innerList?.finalized
+        return newBox
     }
 }
 
