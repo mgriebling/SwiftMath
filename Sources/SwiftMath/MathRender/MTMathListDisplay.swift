@@ -479,6 +479,7 @@ class MTRadicalDisplay : MTDisplay {
 
     func setDegree(_ degree:MTMathListDisplay?, fontMetrics:MTFontMathTable?) {
         // sets up the degree of the radical
+        let degree = degree ?? MTMathListDisplay(withDisplays: [], range: NSMakeRange(0, 0))
         var kernBefore = fontMetrics!.radicalKernBeforeDegree;
         let kernAfter = fontMetrics!.radicalKernAfterDegree;
         let raise = fontMetrics!.radicalDegreeBottomRaisePercent * (self.ascent - self.descent);
@@ -488,7 +489,7 @@ class MTRadicalDisplay : MTDisplay {
         self.degree = degree;
 
         // the radical is now shifted by kernBefore + degree.width + kernAfter
-        _radicalShift = kernBefore + degree!.width + kernAfter;
+        _radicalShift = kernBefore + degree.width + kernAfter;
         if _radicalShift < 0 {
             // we can't have the radical shift backwards, so instead we increase the kernBefore such
             // that _radicalShift will be 0.
