@@ -579,9 +579,12 @@ public struct MTMathListBuilder {
                 }
                 continue
             } else if char == "}" {
-                // \ means a command
                 assert(!oneCharOnly, "This should have been handled before")
-                assert(stop == nil, "This should have been handled before")
+                if let stop {
+                    // A matching brace already returned above. This argument still needs its terminator.
+                    self.setError(.characterNotFound, message: "Expected character not found: \(stop)")
+                    return nil
+                }
                 // Special case: } terminates implicit table (envName == nil) created by \\
                 // This happens when \\ is used inside braces: \substack{a \\ b}
                 if self.currentEnv != nil && self.currentEnv!.envName == nil {
