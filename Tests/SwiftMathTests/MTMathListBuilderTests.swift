@@ -1271,6 +1271,31 @@ final class MTMathListBuilderTests: XCTestCase {
         }
     }
 
+    func testMathListToStringLeavesTableCellsUnchanged() throws {
+        // MTMathUILabel's mathList setter converts the list to latex, so this must not change what gets rendered
+        let font = try XCTUnwrap(MTFontManager.fontManager.defaultFont)
+        let strings = [
+            "\\begin{matrix} \\frac{1}{2} & y \\\\ z & w \\end{matrix}",
+            "\\begin{pmatrix} \\frac{1}{2} & y \\\\ z & w \\end{pmatrix}",
+            "\\begin{eqalign} x &= y \\\\ z &= w \\end{eqalign}",
+            "\\begin{split} x &= y \\\\ z &= w \\end{split}",
+            "\\begin{aligned} x &= y \\\\ z &= w \\end{aligned}",
+        ]
+        for str in strings {
+            let list = try XCTUnwrap(MTMathListBuilder.build(fromString: str), str)
+            let atom = try XCTUnwrap(list.atoms.first, str)
+            let table = try XCTUnwrap((atom as? MTMathTable) ?? ((atom as? MTInner)?.innerList?.atoms.first as? MTMathTable), str)
+            let cellAtomTypes = table.cells.map { row in row.map { cell in cell.atoms.map(\.type) } }
+            let width = try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), str).width
+
+            let latex = MTMathListBuilder.mathListToString(list)
+
+            XCTAssertEqual(table.cells.map { row in row.map { cell in cell.atoms.map(\.type) } }, cellAtomTypes, str)
+            XCTAssertEqual(try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), str).width, width, accuracy: 0.001, str)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(list), latex, str)
+        }
+    }
+
     func testDisplayLines() throws {
         let str1 = "\\begin{displaylines}x\\\\ y\\end{displaylines}";
         let str2 = "\\begin{gather}x\\\\ y\\end{gather}";

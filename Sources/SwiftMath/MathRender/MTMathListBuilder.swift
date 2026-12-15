@@ -835,20 +835,21 @@ public struct MTMathListBuilder {
                         for i in 0..<table.numRows {
                             let row = table.cells[i]
                             for j in 0..<row.count {
-                                let cell = row[j]
+                                // Leave out the atoms the parser added, without removing them from the table
+                                var cellAtoms = row[j].atoms
                                 if table.environment == "matrix" {
-                                    if cell.atoms.count >= 1 && cell.atoms[0].type == .style {
-                                        // remove first atom
-                                        cell.atoms.removeFirst()
+                                    if cellAtoms.count >= 1 && cellAtoms[0].type == .style {
+                                        // skip the style atom
+                                        cellAtoms.removeFirst()
                                     }
                                 }
                                 if table.environment == "eqalign" || table.environment == "aligned" || table.environment == "split" {
-                                    if j == 1 && cell.atoms.count >= 1 && cell.atoms[0].type == .ordinary && cell.atoms[0].nucleus.count == 0 {
-                                        // remove empty nucleus added for spacing
-                                        cell.atoms.removeFirst()
+                                    if j == 1 && cellAtoms.count >= 1 && cellAtoms[0].type == .ordinary && cellAtoms[0].nucleus.count == 0 {
+                                        // skip the empty nucleus added for spacing
+                                        cellAtoms.removeFirst()
                                     }
                                 }
-                                str += mathListToString(cell)
+                                str += mathListToString(MTMathList(atoms: cellAtoms))
                                 if j < row.count - 1 {
                                     str += "&"
                                 }
