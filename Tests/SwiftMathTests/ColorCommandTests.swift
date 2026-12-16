@@ -75,4 +75,29 @@ final class ColorCommandTests: XCTestCase {
         XCTAssertEqual(box.localBackgroundColor, MTColor(fromHexString: "#FFFF00"))
         XCTAssertNil(box.localTextColor)
     }
+
+    func testColorCommandsRoundTrip() throws {
+        let expected = [
+            "a+\\textcolor{#FF0000}{b}": "a+\\textcolor{#FF0000}{b}",
+            "\\color{red}{x+1}=y": "\\color{red}{x+1}=y",
+            "\\colorbox{yellow}{\\frac12}": "\\colorbox{yellow}{\\frac{1}{2}}",
+            // The parser puts scripts on an empty atom after the color
+            "\\textcolor{red}{x}^2_i": "\\textcolor{red}{x}{}^{2}_{i}",
+            "\\color{red}{a\\color{blue}{b}c}": "\\color{red}{a\\color{blue}{b}c}",
+            "\\frac{\\textcolor{red}{a}}{b}": "\\frac{\\textcolor{red}{a}}{b}",
+            "\\mathbf{\\textcolor{red}{x}}": "\\mathbf{\\textcolor{red}{\\mathbf{x}}}",
+        ]
+        for (latex, output) in expected {
+            let list = try XCTUnwrap(MTMathListBuilder.build(fromString: latex), latex)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(list), output)
+            let reparsed = try XCTUnwrap(MTMathListBuilder.build(fromString: output), output)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(reparsed), output)
+        }
+    }
+
+    func testLabelKeepsColorsOfItsMathList() throws {
+        let label = MTMathUILabel()
+        label.mathList = MTMathListBuilder.build(fromString: "a+\\textcolor{red}{b}")
+        XCTAssertEqual(label.latex, "a+\\textcolor{red}{b}")
+    }
 }
