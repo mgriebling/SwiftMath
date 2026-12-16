@@ -893,6 +893,18 @@ public struct MTMathListBuilder {
                         case .nothing: str += "\\underset{\(mathListToString(underline.subScript ?? MTMathList()))}{\(inner)}"
                         }
                     }
+                } else if atom.type == .color {
+                    if let color = atom as? MTMathColor {
+                        str += "\\color{\(color.colorString)}{\(mathListToString(color.innerList ?? MTMathList()))}"
+                    }
+                } else if atom.type == .textcolor {
+                    if let color = atom as? MTMathTextColor {
+                        str += "\\textcolor{\(color.colorString)}{\(mathListToString(color.innerList ?? MTMathList()))}"
+                    }
+                } else if atom.type == .colorBox {
+                    if let box = atom as? MTMathColorbox {
+                        str += "\\colorbox{\(box.colorString)}{\(mathListToString(box.innerList ?? MTMathList()))}"
+                    }
                 } else if atom.type == .boxed {
                     if let boxed = atom as? MTBoxed {
                         str += "\\boxed{\(mathListToString(boxed.innerList ?? MTMathList()))}"
