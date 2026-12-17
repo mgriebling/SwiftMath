@@ -1007,6 +1007,12 @@ public struct MTMathListBuilder {
                 let decoration = (atom as? MTOverLine)?.decoration ?? (atom as? MTUnderLine)?.decoration
                 let ownsScripts = decoration == .nothing || { if case .arrow = decoration { return true } else { return false } }()
 
+                // Close the font command first: a script inside its group would be read back in its font
+                if currentfontStyle != .defaultStyle && !ownsScripts && (atom.superScript != nil || atom.subScript != nil) {
+                    str += "}"
+                    currentfontStyle = .defaultStyle
+                }
+
                 if atom.superScript != nil && !ownsScripts {
                     str += "^{\(mathListToString(atom.superScript!))}"
                 }
