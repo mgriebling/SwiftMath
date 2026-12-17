@@ -544,7 +544,7 @@ public struct MTMathListBuilder {
             
             if char == "^" {
                 assert(!oneCharOnly, "This should have been handled before")
-                if (prevAtom == nil || prevAtom!.superScript != nil || !prevAtom!.isScriptAllowed()) {
+                if (prevAtom == nil || prevAtom!.superScript != nil || !prevAtom!.isScriptAllowed() || Self.scriptsAreArguments(of: prevAtom!)) {
                     // If there is no previous atom, or if it already has a superscript
                     // or if scripts are not allowed for it, then add an empty node.
                     prevAtom = MTMathAtom(type: .ordinary, value: "")
@@ -556,7 +556,7 @@ public struct MTMathListBuilder {
                 continue
             } else if char == "_" {
                 assert(!oneCharOnly, "This should have been handled before")
-                if (prevAtom == nil || prevAtom!.subScript != nil || !prevAtom!.isScriptAllowed()) {
+                if (prevAtom == nil || prevAtom!.subScript != nil || !prevAtom!.isScriptAllowed() || Self.scriptsAreArguments(of: prevAtom!)) {
                     // If there is no previous atom, or if it already has a subcript
                     // or if scripts are not allowed for it, then add an empty node.
                     prevAtom = MTMathAtom(type: .ordinary, value: "")
@@ -1004,8 +1004,7 @@ public struct MTMathListBuilder {
                 }
                 
                 // \overset, \underset and the extensible arrows wrote their scripts as arguments
-                let decoration = (atom as? MTOverLine)?.decoration ?? (atom as? MTUnderLine)?.decoration
-                let ownsScripts = decoration == .nothing || { if case .arrow = decoration { return true } else { return false } }()
+                let ownsScripts = Self.scriptsAreArguments(of: atom)
 
                 if atom.superScript != nil && !ownsScripts {
                     str += "^{\(mathListToString(atom.superScript!))}"
@@ -1022,6 +1021,13 @@ public struct MTMathListBuilder {
         return str
     }
     
+    /// Whether the scripts of `atom` hold its arguments: the label of `\overset`, `\underset` and `\stackrel`,
+    /// and the labels of an extensible arrow. A script written after one of these is set beside it, as in LaTeX.
+    static func scriptsAreArguments(of atom: MTMathAtom) -> Bool {
+        let decoration = (atom as? MTOverLine)?.decoration ?? (atom as? MTUnderLine)?.decoration
+        return decoration == .nothing || { if case .arrow = decoration { return true } else { return false } }()
+    }
+
     /// `\underrightarrow{inner}` and the like; an arrow with no such command (`.doubleRight`, set through the
     /// API) is written as the extensible arrow stacked over or under the list, which keeps its kind
     static func stretchedArrowToString(_ arrow: MTExtensibleArrow, inner: String, over: Bool) -> String {
