@@ -805,7 +805,10 @@ public struct MTMathListBuilder {
                     }
                 } else if atom.type == .inner {
                     if let inner = atom as? MTInner {
-                        if inner.leftBoundary != nil || inner.rightBoundary != nil {
+                        if let table = Self.casesTable(of: inner) {
+                            // The brace and the space around the table are added by the parser
+                            str += mathListToString(MTMathList(atoms: [table]))
+                        } else if inner.leftBoundary != nil || inner.rightBoundary != nil {
                             if inner.leftBoundary != nil {
                                 str += "\\left\(delimToString(delim: inner.leftBoundary!)) "
                             } else {
@@ -837,7 +840,7 @@ public struct MTMathListBuilder {
                             for j in 0..<row.count {
                                 // Leave out the atoms the parser added, without removing them from the table
                                 var cellAtoms = row[j].atoms
-                                if table.environment == "matrix" {
+                                if table.environment == "matrix" || Self.casesEnvironments.contains(table.environment) {
                                     if cellAtoms.count >= 1 && cellAtoms[0].type == .style {
                                         // skip the style atom
                                         cellAtoms.removeFirst()
@@ -1043,6 +1046,23 @@ public struct MTMathListBuilder {
             }
         }
         return ""
+    }
+
+    static let casesEnvironments: Set<String> = ["cases", "dcases", "rcases"]
+
+    /// The table of `\begin{cases}`, `dcases` or `rcases` if `inner` is the list the parser makes for one: the
+    /// table with a brace on its left and a thin space after the brace, or with both on its right for `rcases`
+    static func casesTable(of inner: MTInner) -> MTMathTable? {
+        guard let atoms = inner.innerList?.atoms, atoms.count == 2,
+              let left = inner.leftBoundary.flatMap(MTMathAtomFactory.getDelimiterName),
+              let right = inner.rightBoundary.flatMap(MTMathAtomFactory.getDelimiterName) else { return nil }
+        let isRight = (left, right) == (".", "}")
+        guard isRight || (left, right) == ("{", "."),
+              let table = atoms[isRight ? 0 : 1] as? MTMathTable,
+              let space = atoms[isRight ? 1 : 0] as? MTMathSpace, space.space == 3,
+              Self.casesEnvironments.contains(table.environment),
+              (table.environment == "rcases") == isRight else { return nil }
+        return table
     }
     
     mutating func atomForCommand(_ command:String) -> MTMathAtom? {

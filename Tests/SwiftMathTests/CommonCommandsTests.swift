@@ -118,6 +118,33 @@ final class MoreEnvironmentsTests: XCTestCase {
         XCTAssertTrue(rcases.innerList?.atoms.first is MTMathTable)
     }
 
+    func testCasesRoundTrip() throws {
+        let font = try XCTUnwrap(MTFontManager.manager.latinModernFont(withSize: 20))
+        let expected = [
+            "\\begin{cases} a & x>0 \\\\ b & x \\le 0 \\end{cases}": "\\begin{cases}a&x>0\\\\ b&x\\leq 0\\end{cases}",
+            "\\begin{cases} a \\\\ b \\end{cases}": "\\begin{cases}a\\\\ b\\end{cases}",
+            "\\begin{dcases} \\frac{1}{2} & x>0 \\\\ 0 & x \\le 0 \\end{dcases}": "\\begin{dcases}\\frac{1}{2}&x>0\\\\ 0&x\\leq 0\\end{dcases}",
+            "\\begin{rcases} a & x>0 \\\\ b & x \\le 0 \\end{rcases}\\Rightarrow c": "\\begin{rcases}a&x>0\\\\ b&x\\leq 0\\end{rcases}\\Rightarrow c",
+            "f(x)=\\begin{cases} \\displaystyle a \\end{cases}^2": "f(x)=\\begin{cases}\\displaystyle a\\end{cases}^{2}",
+            // A brace written out is kept
+            "\\left\\{ \\, x \\right.": "\\left\\{ \\, x\\right. ",
+        ]
+        for (latex, output) in expected {
+            let list = try build(latex)
+            let width = try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), latex).width
+            XCTAssertEqual(MTMathListBuilder.mathListToString(list), output)
+            // Writing the list does not change it, and its LaTeX reads back as the same formula
+            XCTAssertEqual(try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), latex).width, width, accuracy: 0.001, latex)
+            let reparsed = try build(output)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(reparsed), output)
+            XCTAssertEqual(try XCTUnwrap(MTTypesetter.createLineForMathList(reparsed, font: font, style: .display), output).width, width, accuracy: 0.001, output)
+        }
+
+        let label = MTMathUILabel()
+        label.mathList = try build("\\begin{cases} a \\\\ b \\end{cases}")
+        XCTAssertEqual(label.latex, "\\begin{cases}a\\\\ b\\end{cases}")
+    }
+
     func testTheyAreTypeset() throws {
         let font = try XCTUnwrap(MTFontManager.manager.latinModernFont(withSize: 20))
         for latex in ["\\begin{align*} f(x) &= (x+1)^2 \\\\ &= x^2+2x+1 \\end{align*}", "\\begin{gathered} a \\\\ b \\end{gathered}",
