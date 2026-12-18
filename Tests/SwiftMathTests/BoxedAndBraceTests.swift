@@ -214,6 +214,27 @@ final class StackAndArrowTests: XCTestCase {
         XCTAssertGreaterThan(label.position.y - label.descent, long.position.y + longArrow.ascent - 0.01)
     }
 
+    func testScriptAfterAStackIsSetBesideIt() throws {
+        // The script after the stack is not one of its labels: it goes on an empty atom after it
+        for latex in ["\\overset{a}{b}_c", "\\underset{a}{b}^c", "\\stackrel{a}{=}_c", "\\xrightarrow{a}_c", "\\xleftarrow[a]{b}^c"] {
+            let list = try build(latex)
+            XCTAssertEqual(list.atoms.count, 2, latex)
+            let script = try XCTUnwrap(list.atoms.last, latex)
+            XCTAssertEqual(script.nucleus, "", latex)
+            XCTAssertEqual((script.subScript ?? script.superScript)?.atoms.first?.nucleus, "c", latex)
+            let output = MTMathListBuilder.mathListToString(list)
+            XCTAssertTrue(output.hasSuffix("{}_{c}") || output.hasSuffix("{}^{c}"), output)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(try build(output)), output)
+        }
+
+        // Laid out after the stack as a script, not below it as a label
+        let display = try line("\\overset{a}{b}_c")
+        let stack = try XCTUnwrap(display.subDisplays.first { $0 is MTLargeOpLimitsDisplay } as? MTLargeOpLimitsDisplay)
+        XCTAssertNotNil(stack.upperLimit)
+        XCTAssertNil(stack.lowerLimit)
+        XCTAssertTrue(display.subDisplays.contains { $0.position.x >= stack.position.x + stack.width - 0.01 })
+    }
+
     func testArrowWithBothLabelsAndAllKinds() throws {
         let both = try XCTUnwrap(try line("A\\xrightarrow[\\text{下}]{\\text{加热}}B").subDisplays.first { $0 is MTLargeOpLimitsDisplay } as? MTLargeOpLimitsDisplay)
         XCTAssertNotNil(both.upperLimit)
