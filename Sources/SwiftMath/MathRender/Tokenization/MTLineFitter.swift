@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import CoreGraphics
 
 /// Fits breakable elements into lines respecting width constraints and break rules
 class MTLineFitter {

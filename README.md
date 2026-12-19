@@ -60,7 +60,6 @@ Here are previews of the included fonts:
 on the following Apple frameworks:
 
 * Foundation.framework
-* CoreGraphics.framework
 * QuartzCore.framework
 * CoreText.framework
 

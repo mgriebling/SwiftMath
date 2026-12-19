@@ -1368,7 +1368,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertEqual(display.index, NSNotFound);
         XCTAssertEqual(display.subDisplays.count, 1);
 
-        let sub0 = display.subDisplays[0];
+        // let sub0 = display.subDisplays[0];
         // Tokenization may produce different structure - verify table renders correctly
         // Just verify we have content and reasonable dimensions
         XCTAssertGreaterThan(display.width, 100, "Table should have reasonable width for 3x3 matrix")
@@ -1726,8 +1726,8 @@ final class MTTypesetterTests: XCTestCase {
             // With minY compensation, position.y can be negative, but visual bottom (position.y + minY) should be >= 0
             let accentGlyph = try XCTUnwrap(accentDisp.accent)
             let accentVisualBottom: CGFloat
-            if let glyphDisp = accentGlyph as? MTGlyphDisplay,
-               let glyph = glyphDisp.glyph {
+			let glyphDisp = accentGlyph // as? MTGlyphDisplay
+            if let glyph = glyphDisp.glyph {
                 var glyphCopy = glyph
                 var boundingRect = CGRect.zero
                 CTFontGetBoundingRectsForGlyphs(self.font.ctFont, .horizontal, &glyphCopy, &boundingRect, 1)
@@ -2503,7 +2503,7 @@ final class MTTypesetterTests: XCTestCase {
 
         // In text style, large operator should be inline-sized and stay with surrounding content
         // Should be 1 line if it fits
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints are respected
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2544,7 +2544,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // In text style with wide constraint, might fit on 1-2 lines
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         XCTAssertGreaterThan(display!.subDisplays.count, 0, "Operators render")
 
@@ -2568,7 +2568,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should stay on 1 line when it fits
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints are respected
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2629,7 +2629,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should intelligently break between delimiters if needed
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2651,7 +2651,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should stay on 1 line when it fits
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints are respected
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2694,7 +2694,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should intelligently break between colored sections if needed
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2716,7 +2716,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Small 1x2 matrix should stay inline
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints are respected
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2736,7 +2736,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should break with narrow width
-        let lineCount = display!.subDisplays.count
+        // let lineCount = display!.subDisplays.count
 
         // Verify width constraints (matrices can be slightly wider)
         for (index, subDisplay) in display!.subDisplays.enumerated() {
@@ -2828,8 +2828,8 @@ final class MTTypesetterTests: XCTestCase {
         let subDisplays = display!.subDisplays
 
         // Print positions and types for debugging
-        for (index, subDisplay) in subDisplays.enumerated() {
-            if let lineDisplay = subDisplay as? MTCTLineDisplay {
+        for (_, subDisplay) in subDisplays.enumerated() {
+            if let _ = subDisplay as? MTCTLineDisplay {
             }
         }
 
@@ -2899,16 +2899,16 @@ final class MTTypesetterTests: XCTestCase {
         let subDisplays = display!.subDisplays
 
         // Print positions and types for debugging
-        for (index, subDisplay) in subDisplays.enumerated() {
-            if let lineDisplay = subDisplay as? MTCTLineDisplay {
-            }
-        }
+//        for (index, subDisplay) in subDisplays.enumerated() {
+//            if let lineDisplay = subDisplay as? MTCTLineDisplay {
+//            }
+//        }
 
         // Track what we find and their y positions
         var sumX: CGFloat?
-        var sumY: CGFloat?
-        var iX: CGFloat?
-        var iY: CGFloat?
+        // var sumY: CGFloat?
+        // var iX: CGFloat?
+        // var iY: CGFloat?
         var equalsX: CGFloat?
         var equalsY: CGFloat?
         var fractionX: CGFloat?
@@ -2918,12 +2918,12 @@ final class MTTypesetterTests: XCTestCase {
             if subDisplay is MTLargeOpLimitsDisplay {
                 // Display mode: sum with limits as single display
                 sumX = subDisplay.position.x
-                sumY = subDisplay.position.y
+                // sumY = subDisplay.position.y
             } else if subDisplay is MTGlyphDisplay {
                 // Text mode: sum symbol as glyph display (check if it's the sum symbol)
                 if sumX == nil {
                     sumX = subDisplay.position.x
-                    sumY = subDisplay.position.y
+                    // sumY = subDisplay.position.y
                 }
             } else if let lineDisplay = subDisplay as? MTCTLineDisplay,
                       let text = lineDisplay.attributedString?.string {
@@ -2933,14 +2933,14 @@ final class MTTypesetterTests: XCTestCase {
                     equalsY = subDisplay.position.y
                 } else if text.contains("i") && text.contains("=") {
                     // i and = together (ideal case)
-                    iX = subDisplay.position.x
-                    iY = subDisplay.position.y
+                    // iX = subDisplay.position.x
+                    // iY = subDisplay.position.y
                     equalsX = subDisplay.position.x  // They're together
                     equalsY = subDisplay.position.y
                 } else if text.contains("i") {
                     // Just i
-                    iX = subDisplay.position.x
-                    iY = subDisplay.position.y
+                    // iX = subDisplay.position.x
+                    // iY = subDisplay.position.y
                 }
             } else if subDisplay is MTFractionDisplay {
                 fractionX = subDisplay.position.x
@@ -2985,7 +2985,7 @@ final class MTTypesetterTests: XCTestCase {
         // Check for line breaks (large y position gaps indicate line breaks)
         // Note: Superscripts/subscripts have different y positions but are on same "line"
         // Line breaks use fontSize * 1.5 spacing, so look for gaps > fontSize
-        var yPositions = display!.subDisplays.map { $0.position.y }.sorted()
+        let yPositions = display!.subDisplays.map { $0.position.y }.sorted()
         var lineBreakCount = 0
         for i in 1..<yPositions.count {
             let gap = abs(yPositions[i] - yPositions[i-1])
@@ -3127,7 +3127,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Check for line breaks - should have none without width constraint
-        var yPositions = display!.subDisplays.map { $0.position.y }.sorted()
+        let yPositions = display!.subDisplays.map { $0.position.y }.sorted()
         var lineBreakCount = 0
         for i in 1..<yPositions.count {
             let gap = abs(yPositions[i] - yPositions[i-1])
@@ -3281,7 +3281,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Count line breaks
-        var yPositions = display!.subDisplays.map { $0.position.y }.sorted()
+        let yPositions = display!.subDisplays.map { $0.position.y }.sorted()
         var lineBreakCount = 0
         for i in 1..<yPositions.count {
             let gap = abs(yPositions[i] - yPositions[i-1])
@@ -3331,7 +3331,7 @@ final class MTTypesetterTests: XCTestCase {
         XCTAssertNotNil(display)
 
         // Should have no breaks when content fits
-        var yPositions = display!.subDisplays.map { $0.position.y }.sorted()
+        let yPositions = display!.subDisplays.map { $0.position.y }.sorted()
         var lineBreakCount = 0
         for i in 1..<yPositions.count {
             let gap = abs(yPositions[i] - yPositions[i-1])

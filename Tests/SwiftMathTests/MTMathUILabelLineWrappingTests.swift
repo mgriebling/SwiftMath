@@ -123,7 +123,7 @@ class MTMathUILabelLineWrappingTests: XCTestCase {
                         print("      ⚠️ CLIPPING DETECTED: rightEdge \(rightEdge) > intrinsicSize.width \(size.width)")
 
                         // If it's a text line, try to see what content might be clipped
-                        if let ctLine = sub as? MTCTLineDisplay {
+                        if let _ = sub as? MTCTLineDisplay {
                             print("      CTLine content might be clipped")
                         }
                     }
@@ -1268,8 +1268,8 @@ class MTMathUILabelLineWrappingTests: XCTestCase {
             for line in lines {
                 // Get text displays only
                 let textDisplays = line.compactMap { display -> (display: MTCTLineDisplay, text: String)? in
-                    if let ctLine = display as? MTCTLineDisplay,
-                       let text = ctLine.attributedString?.string,
+					let ctLine = display // as? MTCTLineDisplay
+                    if let text = ctLine.attributedString?.string,
                        !text.trimmingCharacters(in: .whitespaces).isEmpty {
                         return (ctLine, text)
                     }
@@ -1289,8 +1289,8 @@ class MTMathUILabelLineWrappingTests: XCTestCase {
 
                     if let prevLine = previousLineDisplays {
                         let prevTextDisplays = prevLine.compactMap { display -> (display: MTCTLineDisplay, text: String)? in
-                            if let ctLine = display as? MTCTLineDisplay,
-                               let text = ctLine.attributedString?.string,
+							let ctLine = display // as? MTCTLineDisplay,
+                            if let text = ctLine.attributedString?.string,
                                !text.trimmingCharacters(in: .whitespaces).isEmpty {
                                 return (ctLine, text)
                             }
@@ -1306,8 +1306,8 @@ class MTMathUILabelLineWrappingTests: XCTestCase {
                             // With character-level tokenization, we need to check if there's a space
                             // on the same line before/after these letters
                             let allDisplays = displayList.subDisplays
-                            if let prevIndex = allDisplays.firstIndex(where: { $0 === lastPrevDisplay.display }),
-                               let currIndex = allDisplays.firstIndex(where: { $0 === firstDisplay.display }) {
+                            if let _ = allDisplays.firstIndex(where: { $0 === lastPrevDisplay.display }),
+                               let _ = allDisplays.firstIndex(where: { $0 === firstDisplay.display }) {
 
                                 // Look for spaces on the previous line (same Y as 'h')
                                 let prevLineY = lastPrevDisplay.display.position.y

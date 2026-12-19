@@ -156,7 +156,7 @@ final class MathDelimiterTests: XCTestCase {
     func testMismatchedDelimiters() throws {
         // Test mismatched delimiters - should not be recognized as delimited
         let latex = "\\[x + y\\)"
-        let (mathList, style) = MTMathListBuilder.buildWithStyle(fromString: latex)
+        let (_, style) = MTMathListBuilder.buildWithStyle(fromString: latex)
 
         // The string doesn't match any delimiter pattern, so it's treated as raw content
         // This should parse the raw string including the backslash-bracket
@@ -219,7 +219,7 @@ final class MathDelimiterTests: XCTestCase {
     func testEnvironmentDefaultsToDisplay() throws {
         // Test that \begin{...}\end{...} environments default to display mode
         let latex = "\\begin{align}x &= y\\end{align}"
-        let (mathList, style) = MTMathListBuilder.buildWithStyle(fromString: latex)
+        let (_, style) = MTMathListBuilder.buildWithStyle(fromString: latex)
 
         // Note: This might fail depending on environment support in the codebase
         XCTAssertEqual(style, .display, "Environments should default to display style")

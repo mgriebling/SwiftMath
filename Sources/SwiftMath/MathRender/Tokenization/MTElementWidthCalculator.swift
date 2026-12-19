@@ -9,7 +9,6 @@
 
 import Foundation
 import CoreText
-import CoreGraphics
 
 /// Calculates widths for breakable elements with appropriate spacing
 class MTElementWidthCalculator {

@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CoreGraphics
 import CoreText
 
 internal class MTFontMathTableV2: MTFontMathTable {

@@ -3559,7 +3559,7 @@ final class MTMathListBuilderTests: XCTestCase {
         XCTAssertNotNil(result3, "\\sqrt with no content should not crash")
 
         // Test 4: \cfrac[ with no alignment - this should not crash
-        let result4 = MTMathListBuilder.build(fromString: "\\cfrac[")
+        let _ = MTMathListBuilder.build(fromString: "\\cfrac[")
         // This may return nil due to error, but it should not crash
         // The test passes if we get here without crashing
     }

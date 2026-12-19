@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import CoreGraphics
 
 /// Pre-renders complex atoms (fractions, radicals, etc.) as MTDisplay objects during tokenization
 class MTDisplayPreRenderer {

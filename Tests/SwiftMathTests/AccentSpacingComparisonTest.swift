@@ -50,8 +50,8 @@ final class AccentSpacingComparisonTest: XCTestCase {
         // The visual bottom of the glyph is at position.y + minY (not position.y - descent)
         // We'll extract minY directly from the glyph's bounding rect
         let widehatGlyphMinY: CGFloat
-        if let widehatGlyphDisp = widehatAccent as? MTGlyphDisplay,
-           let widehatGlyphOpt = widehatGlyphDisp.glyph {
+		let widehatGlyphDisp = widehatAccent // as? MTGlyphDisplay
+        if  let widehatGlyphOpt = widehatGlyphDisp.glyph {
             var widehatGlyph = widehatGlyphOpt
             var widehatBoundingRect = CGRect.zero
             CTFontGetBoundingRectsForGlyphs(font.ctFont, .horizontal, &widehatGlyph, &widehatBoundingRect, 1)
@@ -92,8 +92,8 @@ final class AccentSpacingComparisonTest: XCTestCase {
         // Calculate the visual bounding box gap
         // Extract minY for the arrow glyph too
         let arrowGlyphMinY: CGFloat
-        if let arrowGlyphDisp = arrowAccent as? MTGlyphDisplay,
-           let arrowGlyphOpt = arrowGlyphDisp.glyph {
+		let arrowGlyphDisp = arrowAccent
+        if let arrowGlyphOpt = arrowGlyphDisp.glyph {
             var arrowGlyph = arrowGlyphOpt
             var arrowBoundingRect = CGRect.zero
             CTFontGetBoundingRectsForGlyphs(font.ctFont, .horizontal, &arrowGlyph, &arrowBoundingRect, 1)

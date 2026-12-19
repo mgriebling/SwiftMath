@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import CoreGraphics
 
 /// Tokenizes MTMathAtom lists into breakable elements
 class MTAtomTokenizer {

@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import CoreGraphics
 
 // MARK: - MTElementContent
 
