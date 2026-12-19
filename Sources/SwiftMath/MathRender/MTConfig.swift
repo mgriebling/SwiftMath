@@ -8,7 +8,7 @@ import Foundation
 //  MIT license. See the LICENSE file for details.
 //
 
-#if os(iOS) || os(visionOS)
+#if os(iOS) || os(visionOS) || os(watchOS) || os(tvOS)
 
 import UIKit
 

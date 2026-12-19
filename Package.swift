@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "SwiftMath",
     defaultLocalization: "en",
-    platforms: [.iOS("11.0"), .macOS("12.0")],
+	platforms: [.iOS("11.0"), .tvOS("11.0"), .watchOS("11.0"), .macOS("12.0")],
     products: [
         // Products define the executables and libraries a package produces, and make them visible to other packages.
         .library(

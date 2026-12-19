@@ -7,7 +7,7 @@
 
 import Foundation
 
-#if os(iOS) || os(visionOS)
+#if os(iOS) || os(visionOS) || os(watchOS) || os(tvOS)
     import UIKit
 #endif
 

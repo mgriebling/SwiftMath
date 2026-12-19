@@ -13,7 +13,7 @@ import SwiftUI
 
 func isIos6Supported() -> Bool {
     if !MTDisplay.initialized {
-#if os(iOS) || os(visionOS)
+#if os(iOS) || os(visionOS) || os(watchOS) || os(tvOS)
         let reqSysVer = "6.0"
         let currSysVer = UIDevice.current.systemVersion
         if currSysVer.compare(reqSysVer, options: .numeric) != .orderedAscending {
