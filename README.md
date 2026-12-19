@@ -1,3 +1,6 @@
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fmgriebling%2FSwiftMath%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/mgriebling/SwiftMath)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fmgriebling%2FSwiftMath%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/mgriebling/SwiftMath)
+
 # SwiftMath
 
 `SwiftMath` provides a full Swift implementation of [iosMath](https://travis-ci.org/kostub/iosMath) for displaying beautifully rendered math equations in iOS and MacOS applications. It typesets formulae written using LaTeX in a `UILabel-`equivalent class. It uses the same typesetting rules as LaTeX and so the equations are rendered exactly as LaTeX would render them.
