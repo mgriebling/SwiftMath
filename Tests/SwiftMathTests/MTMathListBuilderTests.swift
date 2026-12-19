@@ -1451,6 +1451,35 @@ final class MTMathListBuilderTests: XCTestCase {
         XCTAssertEqual(latex, "\\sqrt{\\mathrm{x}}y", desc)
     }
 
+    func testScriptsAfterFontCommandAreWrittenOutsideIt() throws {
+        // A script written inside \mathbb{...} would be read back in blackboard bold
+        let expected = [
+            "\\mathbb{R}^n": "\\mathbb{R}^{n}",
+            "\\mathrm{e}^{i\\pi}": "\\mathrm{e}^{i\\pi }",
+            "\\mathbf{x}_1^2": "\\mathbf{x}^{2}_{1}",
+            "\\mathbf{ab}_c d": "\\mathbf{ab}_{c}d",
+            "\\text{max}_i": "\\mathrm{max}_{i}",
+            "\\exponentialE^{x}": "\\mathrm{e}^{x}",
+            // A script in the font of its base keeps that font
+            "\\mathrm{e^{x}}": "\\mathrm{e}^{\\mathrm{x}}",
+        ]
+        let font = try XCTUnwrap(MTFontManager.fontManager.latinModernFont(withSize: 20))
+        for (str, output) in expected {
+            let list = try XCTUnwrap(MTMathListBuilder.build(fromString: str), str)
+            let latex = MTMathListBuilder.mathListToString(list)
+            XCTAssertEqual(latex, output, str)
+            // The LaTeX reads back as the same formula, and is written the same way again
+            let reparsed = try XCTUnwrap(MTMathListBuilder.build(fromString: latex), latex)
+            XCTAssertEqual(MTMathListBuilder.mathListToString(reparsed), latex)
+            let width = try XCTUnwrap(MTTypesetter.createLineForMathList(list, font: font, style: .display), str).width
+            XCTAssertEqual(try XCTUnwrap(MTTypesetter.createLineForMathList(reparsed, font: font, style: .display), latex).width, width, accuracy: 0.001, latex)
+        }
+
+        let label = MTMathUILabel()
+        label.mathList = MTMathListBuilder.build(fromString: "\\mathbb{R}^n")
+        XCTAssertEqual(label.latex, "\\mathbb{R}^{n}")
+    }
+
     func testBoldsymbol() throws {
         // \boldsymbol{x} creates bold italic - Greek letters have fontStyle set
         let str = "\\boldsymbol{\\alpha + \\beta}"

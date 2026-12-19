@@ -1009,6 +1009,12 @@ public struct MTMathListBuilder {
                 // \overset, \underset and the extensible arrows wrote their scripts as arguments
                 let ownsScripts = Self.scriptsAreArguments(of: atom)
 
+                // Close the font command first: a script inside its group would be read back in its font
+                if currentfontStyle != .defaultStyle && !ownsScripts && (atom.superScript != nil || atom.subScript != nil) {
+                    str += "}"
+                    currentfontStyle = .defaultStyle
+                }
+
                 if atom.superScript != nil && !ownsScripts {
                     str += "^{\(mathListToString(atom.superScript!))}"
                 }
