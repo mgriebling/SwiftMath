@@ -507,6 +507,7 @@ public struct MTMathListBuilder {
     public mutating func buildInternal(_ oneCharOnly: Bool, stopChar stop: Character?) -> MTMathList? {
         let list = MTMathList()
         assert(!(oneCharOnly && stop != nil), "Cannot set both oneCharOnly and stopChar.")
+        var oneCharOnly = oneCharOnly, stop = stop
         // A font switch such as \em lasts until the end of the group being built.
         let groupFontStyle = currentFontStyle
         defer { currentFontStyle = groupFontStyle }
@@ -567,14 +568,18 @@ public struct MTMathListBuilder {
                 prevAtom!.subScript = self.buildInternal(true)
                 continue
             } else if char == "{" {
+                if oneCharOnly {
+                    // An argument in braces is all of this list, up to the closing brace. It is read here and
+                    // not in another call because arguments can be nested deeply, and every call takes stack.
+                    oneCharOnly = false
+                    stop = "}"
+                    continue
+                }
                 // this puts us in a recursive routine, and sets oneCharOnly to false and no stop character
                 buildsIntoEnclosingList = true
                 if let subList = self.buildInternal(false, stopChar: "}") {
                     prevAtom = Self.lastAtom(of: subList) ?? prevAtom
                     list.append(subList)
-                    if oneCharOnly {
-                        return list
-                    }
                     self.restoreSize(after: subList, in: list)
                 }
                 continue
@@ -1084,6 +1089,21 @@ public struct MTMathListBuilder {
         if let character = Self.characterCommands[command] {
             return MTMathAtomFactory.atom(forCharacter: character)
         }
+        // The other commands are divided over several functions. Their arguments can hold commands again, so
+        // every nested level keeps one of these functions on the stack, and in a debug build one function for
+        // all commands took 11 KB of it. Each returns nil if the command is not one of its own, or after an
+        // error, which the functions after it keep.
+        if let atom = self.atomForFractionCommand(command) { return atom }
+        if let atom = self.atomForGroupCommand(command) { return atom }
+        if let atom = self.atomForRadicalCommand(command) { return atom }
+        if let atom = self.atomForOversetCommand(command) { return atom }
+        if let atom = self.atomForBoxCommand(command) { return atom }
+        if let atom = self.atomForTableOrColorCommand(command) { return atom }
+        return self.atomForSymbolCommand(command)
+    }
+
+    /// Accents, fractions and binomials
+    mutating func atomForFractionCommand(_ command: String) -> MTMathAtom? {
         if let accent = MTMathAtomFactory.accent(withName: command) {
             // The command is an accent
             accent.innerList = self.buildInternal(true)
@@ -1159,7 +1179,13 @@ public struct MTMathListBuilder {
             frac.leftDelimiter = "(";
             frac.rightDelimiter = ")";
             return frac;
-        } else if command == "bra" {
+        }
+        return nil
+    }
+
+    /// Bra-ket notation, operator names and atom classes
+    mutating func atomForGroupCommand(_ command: String) -> MTMathAtom? {
+        if command == "bra" {
             // Dirac bra notation: \bra{psi} -> ⟨psi|
             let inner = MTInner()
             inner.leftBoundary = MTMathAtomFactory.boundary(forDelimiter: "langle")
@@ -1248,7 +1274,13 @@ public struct MTMathListBuilder {
             group.innerList = content
             group.atomClass = atomClass
             return group
-        } else if command == "sqrt" {
+        }
+        return nil
+    }
+
+    /// Radicals, \left and \right, and lines, braces and arrows over or under an argument
+    mutating func atomForRadicalCommand(_ command: String) -> MTMathAtom? {
+        if command == "sqrt" {
             // A sqrt command with one argument
             let rad = MTRadical()
             guard self.hasCharacters else {
@@ -1328,7 +1360,13 @@ public struct MTMathListBuilder {
             over.decoration = decoration
             over.innerList = self.buildInternal(true)
             return over
-        } else if command == "overset" || command == "underset" || command == "stackrel" {
+        }
+        return nil
+    }
+
+    /// \overset and the like, arrows with labels, \boxed and \mathchoice
+    mutating func atomForOversetCommand(_ command: String) -> MTMathAtom? {
+        if command == "overset" || command == "underset" || command == "stackrel" {
             // \overset{top}{base}, \underset{bottom}{base}, \stackrel{top}{base}: the first argument is set
             // above or below the base like a limit. The construct is spaced like a one-atom base that is a
             // relation, binary operator or operator (\overset{?}{=} is a relation); \stackrel always is a relation.
@@ -1394,7 +1432,13 @@ public struct MTMathListBuilder {
             choice.script = lists[2]
             choice.scriptScript = lists[3]
             return choice
-        } else if let encloseCommand = MTEncloseCommand(rawValue: command) {
+        }
+        return nil
+    }
+
+    /// \cancel and the like, \rule and \raisebox
+    mutating func atomForBoxCommand(_ command: String) -> MTMathAtom? {
+        if let encloseCommand = MTEncloseCommand(rawValue: command) {
             // \cancel{body}, \bcancel{body}, \xcancel{body}, \enclose{notation}[style]{body} and \bbox[options]{body}
             let enclose = MTEnclose()
             enclose.command = encloseCommand
@@ -1456,7 +1500,13 @@ public struct MTMathListBuilder {
             }
             if box.innerList == nil { return nil }
             return box
-        } else if command == "substack" {
+        }
+        return nil
+    }
+
+    /// Environments, \substack, colors and \pmod
+    mutating func atomForTableOrColorCommand(_ command: String) -> MTMathAtom? {
+        if command == "substack" {
             // \substack reads ONE braced argument containing rows separated by \\
             // Similar to how \frac reads {numerator}{denominator}
 
@@ -1550,7 +1600,13 @@ public struct MTMathListBuilder {
 
             inner.innerList = innerList
             return inner
-        } else if command == "ldotp" {
+        }
+        return nil
+    }
+
+    /// \char, \displaylines, \not and sized delimiters. Any other command is an error.
+    mutating func atomForSymbolCommand(_ command: String) -> MTMathAtom? {
+        if command == "ldotp" {
             // TeX's \ldotp is \mathpunct{.}, a full stop spaced as punctuation
             return MTMathAtom(type: .punctuation, value: ".")
         } else if command == "char" {

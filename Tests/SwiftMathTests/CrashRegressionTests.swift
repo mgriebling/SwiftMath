@@ -71,4 +71,28 @@ final class CrashRegressionTests: XCTestCase {
         }
         XCTAssertGreaterThan(try width("x = \\textcolor{red}{3}"), try width("x\\textcolor{red}{3}"))
     }
+
+    // MARK: - nested commands: the stack each level takes
+
+    /// An argument can hold commands with arguments of their own, and every level keeps the parser's
+    /// frames on the stack. In a debug build they were so large that 25 nested fractions overflowed the
+    /// 512 KB of a secondary thread.
+    func testNestedCommandsParseOnASecondaryThread() {
+        let commands = [
+            ("\\frac{1}{", "}"), ("\\sqrt{", "}"), ("\\left(", "\\right)"), ("\\hat{", "}"), ("\\overline{", "}"),
+            ("\\mathbin{", "}"), ("\\xrightarrow{", "}"), ("\\cancel{", "}"), ("\\color{red}{", "}"),
+            ("\\begin{matrix}", "\\end{matrix}"),
+        ]
+        for (open, close) in commands {
+            let latex = String(repeating: open, count: 40) + "x" + String(repeating: close, count: 40)
+            let parsed = expectation(description: open)
+            let thread = Thread {
+                XCTAssertNotNil(MTMathListBuilder.build(fromString: latex), open)
+                parsed.fulfill()
+            }
+            thread.stackSize = 512 * 1024
+            thread.start()
+            wait(for: [parsed], timeout: 10)
+        }
+    }
 }
