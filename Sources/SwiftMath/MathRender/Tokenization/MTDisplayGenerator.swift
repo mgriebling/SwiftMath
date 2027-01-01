@@ -352,12 +352,7 @@ class MTDisplayGenerator {
 
     private func createTextDisplay(_ text: String, at position: CGPoint, element: MTBreakableElement, hasScript: Bool = false) -> MTDisplay {
         let font = element.font ?? self.font
-        let attrString = NSMutableAttributedString(string: text)
-        attrString.addAttribute(
-            NSAttributedString.Key(kCTFontAttributeName as String),
-            value: font.ctFont as Any,
-            range: NSMakeRange(0, attrString.length)
-        )
+        let attrString = font.attributedString(for: text, style: style)
 
         // If the atom was fused (multiple ordinary chars combined), use fusedAtoms
         // Otherwise, use the original atom

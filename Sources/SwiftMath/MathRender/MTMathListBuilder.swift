@@ -567,6 +567,19 @@ public struct MTMathListBuilder {
                 // note: if the next char is the stopChar it will be consumed by the _ and so it doesn't count as stop
                 prevAtom!.subScript = self.buildInternal(true)
                 continue
+            } else if char == "'" && !spacesAllowed {
+                // In math mode ' is a prime, which TeX reads as ^{\prime}
+                let primes = self.readPrimes(withExponent: !oneCharOnly)
+                if oneCharOnly {
+                    return primes
+                }
+                if (prevAtom == nil || prevAtom!.superScript != nil || !prevAtom!.isScriptAllowed() || Self.scriptsAreArguments(of: prevAtom!)) {
+                    // Same as for ^ above
+                    prevAtom = MTMathAtom(type: .ordinary, value: "")
+                    list.add(prevAtom!)
+                }
+                prevAtom!.superScript = primes
+                continue
             } else if char == "{" {
                 if oneCharOnly {
                     // An argument in braces is all of this list, up to the closing brace. It is read here and
@@ -1981,6 +1994,26 @@ public struct MTMathListBuilder {
             return nil
         }
         return self.buildInternal(true)
+    }
+
+    /// Reads the primes after a ' that was just read, so f''' gives three. Like TeX, an exponent after
+    /// them goes into the same superscript: f'^2 is f^{\prime 2}.
+    mutating func readPrimes(withExponent: Bool) -> MTMathList {
+        let primes = MTMathList()
+        repeat {
+            primes.add(MTMathAtomFactory.atom(forLatexSymbol: "prime"))
+        } while self.consume("'")
+        if withExponent && self.consume("^"), let exponent = self.buildInternal(true) {
+            primes.append(exponent)
+        }
+        return primes
+    }
+
+    /// Reads the given character if it is the next one apart from spaces, and leaves the input as it was otherwise.
+    mutating func consume(_ char: Character) -> Bool {
+        guard let index = string[currentCharIndex...].firstIndex(where: { $0 != " " }), string[index] == char else { return false }
+        currentCharIndex = string.index(after: index)
+        return true
     }
 
     mutating func skipSpaces() {
