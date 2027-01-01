@@ -60,6 +60,26 @@ public class MTFont {
         return newFont
     }
     
+    /// The text with the attributes for drawing it in the given style. Most math fonts draw a prime small and
+    /// already raised, and have a larger and lower one for superscripts: the OpenType feature "ssty" in the
+    /// script for math, which Core Text takes from the language.
+    func attributedString(for text: String, style: MTLineStyle) -> NSMutableAttributedString {
+        let fontKey = kCTFontAttributeName as NSAttributedString.Key
+        let string = NSMutableAttributedString(string: text, attributes: [fontKey: ctFont as Any])
+        guard style == .script || style == .scriptOfScript, text.contains("\u{2032}") else { return string }
+
+        let feature: [CFString: Any] = [kCTFontOpenTypeFeatureTag: "ssty", kCTFontOpenTypeFeatureValue: style == .script ? 1 : 2]
+        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFeatureSettingsAttribute: [feature]] as CFDictionary)
+        let attributes: [NSAttributedString.Key: Any] = [
+            fontKey: CTFontCreateCopyWithAttributes(ctFont, 0, nil, descriptor),
+            kCTLanguageAttributeName as NSAttributedString.Key: "und-Zmth"
+        ]
+        for (index, unit) in text.utf16.enumerated() where unit == 0x2032 {
+            string.addAttributes(attributes, range: NSMakeRange(index, 1))
+        }
+        return string
+    }
+    
     func get(nameForGlyph glyph:CGGlyph) -> String {
         let name = defaultCGFont.name(for: glyph) as? String
         return name ?? ""
