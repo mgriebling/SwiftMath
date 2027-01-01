@@ -203,7 +203,10 @@ class MTDisplayGenerator {
         // For glyphs (like large operators), position scripts relative to glyph edges
         var isGlyphBase = false
         for disp in displays[baseDisplayStartIndex..<displays.count] {
-            if disp is MTGlyphDisplay {
+            // Any base that is not a plain run of text takes its scripts from its own height (TeX,
+            // Appendix G, rule 18a; MTTypesetter.makeScripts tests the same way). That covers \left...\right,
+            // fractions and radicals as well as single glyphs (issue #98).
+            if !(disp is MTCTLineDisplay) {
                 isGlyphBase = true
                 // Get script font metrics for display-based positioning
                 let scriptStyle: MTLineStyle = (style == .display || style == .text) ? .script : .scriptOfScript
